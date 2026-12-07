@@ -12,12 +12,14 @@ Node.js and pnpm, at the version `packageManager` names in `package.json`. Run `
 - `pnpm format`: formats everything with oxfmt. `pnpm format:check` only checks.
 - `pnpm type-check`: type-checks everything.
 - `pnpm test`: the unit tests, with Vitest.
+- `pnpm test:browser`: builds the app and tests it in a browser, with Playwright.
 - `pnpm build`: builds the app.
 
 ## Layout
 
 - `app/`: the source, Nuxt's app directory
 - `public/`: the files served as they are, the favicon among them
+- `tests/browser/`: the browser tests
 
 ## House rules
 
