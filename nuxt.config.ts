@@ -17,7 +17,14 @@ export default defineNuxtConfig({
     },
   },
   typescript: {
-    // Type-checks the root configs too, as the template's tsconfig does
-    nodeTsConfig: { include: ['../*.config.ts'] },
+    nodeTsConfig: {
+      include: [
+        // Type-checks the root configs too, as the template's tsconfig does
+        '../*.config.ts',
+        // The type of a ?source import, which modules/demo-source.ts makes
+        '../shared/demo-source.d.ts',
+        '../test/**/*.ts',
+      ],
+    },
   },
 })
