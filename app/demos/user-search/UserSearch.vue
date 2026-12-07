@@ -59,8 +59,10 @@ const { term, users, status, isEmpty, retry } = useUserSearch()
 </template>
 
 <style scoped>
+/* one column as wide as the form, whatever the field holds */
 .user-search {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   width: 100%;
   max-width: 26rem;
 }
@@ -74,6 +76,9 @@ const { term, users, status, isEmpty, retry } = useUserSearch()
   margin-top: var(--ws-space-20);
   color: var(--ws-color-text-secondary);
   font: var(--ws-text-label);
+
+  /* the term it quotes may have no place to break */
+  overflow-wrap: anywhere;
 }
 
 .user-search__results {
