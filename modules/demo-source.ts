@@ -61,7 +61,13 @@ export function cutRegions(text: string, language: string) {
           `Line ${lineNumber}: a #region needs a name of letters, digits, _ and -, not "${marker.label}"`,
         )
       }
-      if (marker.label in regions || open.some((region) => region.name === marker.label)) {
+      if (marker.label === '__proto__') {
+        throw new Error(`Line ${lineNumber}: a region cannot be named "__proto__"`)
+      }
+      if (
+        Object.hasOwn(regions, marker.label) ||
+        open.some((region) => region.name === marker.label)
+      ) {
         throw new Error(`Line ${lineNumber}: a second region named "${marker.label}"`)
       }
       open.push({ name: marker.label, start: index, lines: [] })

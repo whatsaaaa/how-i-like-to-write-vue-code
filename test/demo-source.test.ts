@@ -1,12 +1,26 @@
 import { readFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { codeTheme } from '@whatsaaaa/design-system/shiki'
+import { codeToHtml } from 'shiki'
 import { describe, expect, it } from 'vitest'
 import { cutRegions, demoSourcePlugin, readSource } from '../modules/demo-source'
 
 const rootDir = fileURLToPath(new URL('..', import.meta.url))
 const fixtures = join(rootDir, 'test/fixtures/demo-source')
 const fixture = (name: string) => join(fixtures, name)
+
+/**
+ * Shiki's language for each region of ClickCounter.vue, by the block it is in: `<script setup
+ * lang="ts">`, `<template>` or `<style>`. The counter region starts in the script and ends in the
+ * template, so it is in no one block and has the file's language.
+ */
+const clickCounterLanguages: Record<string, string> = {
+  counter: 'vue',
+  increment: 'typescript',
+  button: 'vue-html',
+  style: 'css',
+}
 
 /** What the ?source import of a fixture gives, through the plugin's two hooks as Vite calls them. */
 async function importSource(name: string) {
@@ -93,12 +107,15 @@ describe('the ?source import', () => {
   it("highlights a .vue file's region in the language of its block", async () => {
     const { source } = await importSource('ClickCounter.vue')
 
-    expect(Object.keys(source.regions)).toEqual(['increment', 'button', 'style'])
+    expect(Object.keys(source.regions).toSorted()).toEqual(
+      Object.keys(clickCounterLanguages).toSorted(),
+    )
     expect(source.regions.button?.code).toMatch(/^<button type="button"/)
     expect(source.regions.style?.code).toMatch(/^\.counter \{/)
-    for (const region of Object.values(source.regions)) {
-      // Each region is colored by its block's grammar, so its tokens carry more than one color.
-      expect(new Set(region.html.match(/color:#\w+/g)).size).toBeGreaterThan(1)
+    for (const [name, lang] of Object.entries(clickCounterLanguages)) {
+      const region = source.regions[name]
+      if (!region) throw new Error(`no region named "${name}"`)
+      expect(region.html).toBe(await codeToHtml(region.code.trimEnd(), { lang, theme: codeTheme }))
     }
   })
 })
@@ -127,6 +144,34 @@ describe('cutRegions', () => {
     })
   })
 
+  it("gives a .vue file's region the language of its block", async () => {
+    const { regions } = cutRegions(await readFile(fixture('ClickCounter.vue'), 'utf8'), 'vue')
+
+    expect(
+      Object.fromEntries(Object.entries(regions).map(([name, region]) => [name, region.language])),
+    ).toEqual(clickCounterLanguages)
+  })
+
+  it('takes a name an object already has', () => {
+    const text = [
+      '// #region constructor',
+      '1',
+      '// #endregion',
+      '// #region toString',
+      '2',
+      '// #endregion',
+      '// #region hasOwnProperty',
+      '3',
+      '// #endregion',
+    ].join('\n')
+
+    expect(cutRegions(text, 'typescript').regions).toEqual({
+      constructor: { code: '1', language: 'typescript' },
+      toString: { code: '2', language: 'typescript' },
+      hasOwnProperty: { code: '3', language: 'typescript' },
+    })
+  })
+
   it('keeps a comment that only mentions a region', () => {
     const text = 'const a = 1 // #region a\n// a #region is folded'
 
@@ -136,6 +181,7 @@ describe('cutRegions', () => {
   it.each([
     ['// #region\nx\n// #endregion', 'Line 1: a #region needs a name'],
     ['// #region two words\nx\n// #endregion', 'Line 1: a #region needs a name'],
+    ['// #region __proto__\nx\n// #endregion', 'Line 1: a region cannot be named "__proto__"'],
     [
       '// #region a\nx\n// #endregion\n// #region a\ny\n// #endregion',
       'Line 4: a second region named "a"',

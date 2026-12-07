@@ -1,4 +1,5 @@
 <script setup lang="ts">
+// #region counter
 const count = ref(0)
 // #region increment
 function increment() {
@@ -13,6 +14,7 @@ function increment() {
     {{ count }}
   </button>
   <!-- #endregion -->
+  <!-- #endregion counter -->
 </template>
 
 <style scoped>
