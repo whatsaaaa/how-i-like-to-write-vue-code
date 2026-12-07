@@ -1,5 +1,10 @@
 <script setup lang="ts">
 import UserSearch from '~/demos/user-search/UserSearch.vue'
+import userSearchVue from '~/demos/user-search/UserSearch.vue?source'
+import userTs from '~/demos/user-search/user.ts?source'
+import usersApiTs from '~/demos/user-search/users.api.ts?source'
+import useUserSearchTs from '~/demos/user-search/useUserSearch.ts?source'
+import userSearchServer from '~~/server/demos/user-search.ts?source'
 
 definePageMeta({ layout: 'demo' })
 
@@ -11,7 +16,11 @@ useSeoMeta({
 </script>
 
 <template>
-  <DemoShowcase title="Search as you type" kind="composable">
+  <DemoShowcase
+    title="Search as you type"
+    kind="composable"
+    :sources="[useUserSearchTs, userSearchVue, usersApiTs, userTs, userSearchServer]"
+  >
     <template #example>
       <UserSearch />
     </template>
@@ -118,5 +127,9 @@ useSeoMeta({
         <code>demos/user-search.ts</code>: the people it can find, and how a term matches them
       </li>
     </ul>
+    <p>
+      Switch the example to Code to read them. It shows every file but the route, which only hands
+      the term on to the search.
+    </p>
   </DemoShowcase>
 </template>
