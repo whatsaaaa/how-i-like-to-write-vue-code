@@ -40,9 +40,24 @@ const parts = (page: Page) => {
     kind: showcase.locator('.demo-showcase__kind'),
     kindLabel: showcase.locator('.demo-showcase__kind > span').first(),
     title: showcase.getByRole('heading', { level: 1 }),
+    lead: showcase.locator('.demo-showcase__head > p'),
     body: showcase.locator('.demo-showcase__body'),
   }
 }
+
+/**
+ * The widths with one column: the phone, the tablet, and a width short of 64rem where the column is
+ * wider than the system's measure, so the text is narrower than the page.
+ */
+const ONE_COLUMN = [
+  ...VIEWPORTS.filter(({ name }) => name !== 'desktop'),
+  {
+    name: 'narrow desktop',
+    viewport: { width: 960, height: 800 },
+    isMobile: false,
+    hasTouch: false,
+  },
+] as const
 
 for (const theme of THEMES) {
   test.describe(`desktop, ${theme}`, () => {
@@ -106,9 +121,7 @@ for (const theme of THEMES) {
   })
 }
 
-for (const { name, viewport, isMobile, hasTouch } of VIEWPORTS.filter(
-  ({ name }) => name !== 'desktop',
-)) {
+for (const { name, viewport, isMobile, hasTouch } of ONE_COLUMN) {
   for (const theme of THEMES) {
     test.describe(`${name}, ${theme}`, () => {
       test.use({ viewport, isMobile, hasTouch, colorScheme: theme })
@@ -140,6 +153,17 @@ for (const { name, viewport, isMobile, hasTouch } of VIEWPORTS.filter(
         const edge = (await box(title)).x
         expect(edge).toBe(16)
         expect((await box(stageLabel)).x).toBe(edge)
+      })
+
+      test('the tag and the lead end where the text does', async ({ page }) => {
+        await open(page, PATH, theme)
+        const { kind, lead, body } = parts(page)
+        const paragraph = await box(body.locator('> p').first())
+        const end = paragraph.x + paragraph.width
+        const tag = await box(kind)
+        expect(tag.x + tag.width).toBe(end)
+        const intro = await box(lead)
+        expect(intro.x + intro.width).toBe(end)
       })
     })
   }

@@ -226,6 +226,9 @@ const id = useId()
   .demo-showcase__body {
     --demo-showcase-text-gutter: var(--ws-space-16);
     --demo-showcase-text-end: var(--demo-showcase-text-gutter);
+
+    /* the text is never wider than the system's measure, and the tag and the lead end where it does */
+    max-width: calc(var(--ws-size-content) + 2 * var(--demo-showcase-text-gutter));
   }
 
   /* the path is a plain line here, and whole: it wraps beside the tag */
@@ -256,7 +259,6 @@ const id = useId()
 
   .demo-showcase__body {
     order: 4;
-    max-width: calc(var(--ws-size-content) + 2 * var(--demo-showcase-text-gutter));
     padding-block: var(--ws-space-32) var(--ws-space-48);
   }
 
