@@ -56,8 +56,6 @@ export function useDemoAddress(files: MaybeRefOrGetter<readonly string[]>) {
     if (deferred) read(parseQuery(location.search))
     if (view.value === 'code') write()
     watch([view, file], write)
-    // a link of the page to another view or file of it
-    watch(() => route.query, read)
   })
 
   return { view, file }

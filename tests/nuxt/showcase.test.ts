@@ -37,13 +37,17 @@ const mounted: { unmount: () => void }[] = []
  * Mounts the element on a page at the address given, as a browser opens it: the route the element
  * reads and the window's location are at the address before the element is set up.
  */
-async function mount(route = '/demos/search-as-you-type', overrides: Record<string, unknown> = {}) {
+async function mount(
+  route = '/demos/search-as-you-type',
+  overrides: Record<string, unknown> = {},
+  given: Partial<typeof slots> = slots,
+) {
   await useRouter().replace(route)
   await flushPromises()
   history.replaceState(history.state, '', route)
   const wrapper = await mountSuspended(DemoShowcase, {
     props: { ...props, ...overrides },
-    slots,
+    slots: given,
     route,
   })
   mounted.push(wrapper)
@@ -54,7 +58,7 @@ async function mount(route = '/demos/search-as-you-type', overrides: Record<stri
 const address = () => location.search + location.hash
 
 afterEach(() => {
-  // an element left in the page would follow the next test's address
+  // an element left in the page would still write the address while the next test runs
   for (const wrapper of mounted.splice(0)) wrapper.unmount()
   vi.useRealTimers()
   vi.unstubAllGlobals()
@@ -96,10 +100,7 @@ describe('DemoShowcase', () => {
   })
 
   it('leaves out the lead and the body it is not given', async () => {
-    const wrapper = await mountSuspended(DemoShowcase, {
-      props,
-      slots: { example: slots.example },
-    })
+    const wrapper = await mount(undefined, {}, { example: slots.example })
     expect(wrapper.find('h1 + p').exists()).toBe(false)
     expect(wrapper.find('.demo-showcase__body').exists()).toBe(false)
   })
@@ -298,5 +299,26 @@ describe('Copy', () => {
     expect(status.text()).toBe('Could not copy user.ts')
     await vi.advanceTimersByTimeAsync(2000)
     expect(button.text()).toBe('Copy')
+  })
+
+  it('reads Copy again at once for another file, and for the one copied when it comes back', async () => {
+    const { wrapper, button } = await mountWithClipboard(() => Promise.resolve())
+    vi.useFakeTimers()
+    await button.trigger('click')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(button.text()).toBe('Copied')
+
+    const list = wrapper.get('[role="tablist"]')
+    const shown = () => wrapper.get('.demo-copy-button')
+    await list.trigger('keydown', { key: 'ArrowLeft' })
+    expect(wrapper.get('[role="tab"][aria-selected="true"]').text()).toBe('UserSearch.vue')
+    expect(shown().text()).toBe('Copy')
+    expect(shown().find('.demo-copy-button__tick').exists()).toBe(false)
+
+    await list.trigger('keydown', { key: 'ArrowRight' })
+    expect(wrapper.get('[role="tab"][aria-selected="true"]').text()).toBe('user.ts')
+    expect(shown().text()).toBe('Copy')
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(shown().text()).toBe('Copy')
   })
 })

@@ -63,7 +63,7 @@ watch(
       <p v-else :id="captionId" class="demo-code__caption">{{ source.path }}</p>
 
       <div class="demo-code__actions">
-        <DemoCopyButton :source="source" @status="emit('status', $event)" />
+        <DemoCopyButton :key="source.path" :source="source" @status="emit('status', $event)" />
       </div>
     </div>
 
