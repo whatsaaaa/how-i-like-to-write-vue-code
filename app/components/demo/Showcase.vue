@@ -8,8 +8,9 @@ import type { DemoLayout } from './Stage.vue'
 
 /**
  * The page of a demo. On a wide screen it is two equal halves: the running example on the left,
- * and on the right the title, the lead and the explanation, which scroll on their own under a
- * bar that stays. Below 64rem it is one column: the title, the example, then the text.
+ * or its code, as the switch in its bar chooses, and on the right the title, the lead and the
+ * explanation, which scroll on their own under a bar that stays. Below 64rem it is one column: the
+ * title, the example, then the text.
  *
  * On a wide screen it fills the height the page gives it; with none it grows and the page scrolls.
  */
@@ -103,7 +104,7 @@ async function say(message: string) {
   /* the edge the path, the title and the text stand on */
   --demo-showcase-text-gutter: var(--ws-space-48);
 
-  /* how tall the example's panel is where the page scrolls, below 64rem */
+  /* how tall the example's panel, or its code's, is where the page scrolls, below 64rem */
   --demo-showcase-stage-height: clamp(20rem, 60svh, 32rem);
 
   display: grid;
@@ -127,7 +128,7 @@ async function say(message: string) {
   background: var(--ws-color-surface);
 }
 
-/* ---- the left half: the running example */
+/* ---- the left half: the running example, or its code */
 
 .demo-showcase__stage {
   display: grid;
