@@ -259,6 +259,19 @@ describe('the address', () => {
     await wrapper.findAll('[role="group"] button')[0]!.trigger('click')
     expect(address()).toBe('?theme=x#where-the-state-lives')
   })
+
+  it('keeps a hash the browser encodes as the browser shows it', async () => {
+    // "café au lait", as the browser shows a heading's id with a space and an accent in its address
+    const hash = '#caf%C3%A9%20au%20lait'
+    const wrapper = await mount(`/demos/search-as-you-type?view=code&file=user.ts${hash}`)
+    expect(address()).toBe(`?view=code&file=user.ts${hash}`)
+    const [preview, code] = wrapper.findAll('[role="group"] button')
+    await preview!.trigger('click')
+    expect(address()).toBe(hash)
+    await code!.trigger('click')
+    await wrapper.findAll('[role="tab"]')[0]!.trigger('click')
+    expect(address()).toBe(`?view=code&file=useUserSearch.ts${hash}`)
+  })
 })
 
 describe('Copy', () => {

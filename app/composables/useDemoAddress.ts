@@ -39,11 +39,12 @@ export function useDemoAddress(files: MaybeRefOrGetter<readonly string[]>) {
       delete query.file
     }
 
-    const { fullPath, href } = router.resolve({ path: route.path, query, hash: location.hash })
-    if (href === location.pathname + location.search + location.hash) return
+    const { fullPath, href } = router.resolve({ path: route.path, query })
+    if (href === location.pathname + location.search) return
     // In place of router.replace(): a route with a hash would scroll to its heading again. The
     // router's record of the entry follows, so the router keeps this address when it moves on.
-    history.replaceState({ ...history.state, current: fullPath }, '', href)
+    const { hash } = location
+    history.replaceState({ ...history.state, current: fullPath + hash }, '', href + hash)
   }
 
   // A page generated ahead of time was rendered without its query: the query is applied once the
