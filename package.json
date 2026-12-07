@@ -30,6 +30,8 @@
     "vue-router": "^5.4.0"
   },
   "devDependencies": {
+    "@nuxt/kit": "^4.6.4",
+    "@types/node": "^22.20.7",
     "@whatsaaaa/eslint-config": "^1.0.0",
     "@whatsaaaa/format-config": "^1.0.0",
     "@whatsaaaa/oxlint-config": "^1.0.0",
@@ -39,6 +41,7 @@
     "oxfmt": "^0.78.0",
     "oxlint": "^1.93.0",
     "postcss-html": "^2.0.0",
+    "shiki": "^4.6.0",
     "stylelint": "^18.0.0",
     "stylelint-config-standard": "^41.0.0",
     "stylelint-value-no-unknown-custom-properties": "^6.1.1",

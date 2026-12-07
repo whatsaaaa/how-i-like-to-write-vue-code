@@ -1,0 +1,238 @@
+// `import source from '~/demos/user-search/UserSearch.vue?source'` gives that file as a demo shows
+// it (DemoSource, shared/demo-source.d.ts): its text and its highlighted HTML, read and highlighted
+// when the app is built. The file shown is the file that runs, so the two cannot drift, and a
+// file that is renamed or removed fails the build. No highlighter reaches the browser.
+import { readFile } from 'node:fs/promises'
+import { basename, extname, relative, sep } from 'node:path'
+import { addVitePlugin, defineNuxtModule } from '@nuxt/kit'
+import { codeTheme } from '@whatsaaaa/design-system/shiki'
+import type { VitePlugin } from 'nuxt/schema'
+import { createHighlighter, type Highlighter } from 'shiki'
+import { parse, type SFCBlock } from 'vue/compiler-sfc'
+
+const QUERY = '?source'
+const PREFIX = '\0demo-source:'
+// The Vue plugin compiles every module whose id ends in .vue, whatever its query. So the id of a
+// source ends in a suffix of its own, or a .vue file's source would be compiled as a component.
+const SUFFIX = '.source'
+
+/** Shiki's language for each extension a demo shows. Any other file is shown as plain text. */
+const languages: Record<string, string> = {
+  vue: 'vue',
+  ts: 'typescript',
+  js: 'javascript',
+  json: 'json',
+  css: 'css',
+}
+
+/** A region's text, before it is highlighted. */
+interface RegionText {
+  code: string
+  language: string
+}
+
+/**
+ * Takes the marker lines out of a file's text and cuts out its regions. A region starts at a line
+ * that is only a `#region <name>` comment and ends at the next `#endregion` comment that closes
+ * it, as editors fold them: `// #region name`, `<!-- #region name -->` or `/* #region name *\/`.
+ * Regions may nest. A region's code is its lines without marker lines, without the indent they
+ * share. The rest of the file is kept as it is.
+ *
+ * A region has the file's language, but a region of a Vue file that is in one block has the
+ * block's language: the script's, CSS for a style, Vue's template language for the template.
+ *
+ * @param text The file's text.
+ * @param language Shiki's language for the file.
+ */
+export function cutRegions(text: string, language: string) {
+  const lines = text.split('\n')
+  const blocks = language === 'vue' ? vueBlocks(text) : []
+  const kept: string[] = []
+  const open: { name: string; start: number; lines: string[] }[] = []
+  const regions: Record<string, RegionText> = {}
+
+  for (const [index, line] of lines.entries()) {
+    const marker = parseMarker(line)
+    if (!marker) {
+      kept.push(line)
+      for (const region of open) region.lines.push(line)
+      continue
+    }
+
+    const lineNumber = index + 1
+    if (marker.kind === 'region') {
+      if (!/^[\w-]+$/.test(marker.label)) {
+        throw new Error(
+          `Line ${lineNumber}: a #region needs a name of letters, digits, _ and -, not "${marker.label}"`,
+        )
+      }
+      if (marker.label === '__proto__') {
+        throw new Error(`Line ${lineNumber}: a region cannot be named "__proto__"`)
+      }
+      if (
+        Object.hasOwn(regions, marker.label) ||
+        open.some((region) => region.name === marker.label)
+      ) {
+        throw new Error(`Line ${lineNumber}: a second region named "${marker.label}"`)
+      }
+      open.push({ name: marker.label, start: index, lines: [] })
+      continue
+    }
+
+    const region = open.pop()
+    if (!region) throw new Error(`Line ${lineNumber}: an #endregion without a #region`)
+    if (marker.label && marker.label !== region.name) {
+      throw new Error(
+        `Line ${lineNumber}: #endregion ${marker.label} closes the region "${region.name}"`,
+      )
+    }
+    if (!region.lines.some((regionLine) => regionLine.trim())) {
+      throw new Error(`Line ${region.start + 1}: the region "${region.name}" is empty`)
+    }
+    const block = blocks.find(({ start, end }) => start <= region.start + 1 && lineNumber <= end)
+    regions[region.name] = { code: dedent(region.lines), language: block?.language ?? language }
+  }
+
+  const unclosed = open.pop()
+  if (unclosed)
+    throw new Error(`Line ${unclosed.start + 1}: the region "${unclosed.name}" has no #endregion`)
+
+  return { code: kept.join('\n'), regions }
+}
+
+/** The kind and label of a line that is only a `#region` or `#endregion` comment. */
+function parseMarker(line: string) {
+  const comment = /^(?:\/\/(.*)|\/\*(.*)\*\/|<!--(.*)-->)$/.exec(line.trim())
+  if (!comment) return
+
+  const marker = /^#(region|endregion)(?:\s+(.*))?$/.exec(
+    (comment[1] ?? comment[2] ?? comment[3] ?? '').trim(),
+  )
+  if (!marker) return
+
+  return { kind: marker[1] as 'region' | 'endregion', label: marker[2]?.trim() ?? '' }
+}
+
+/** The lines joined, without the indent their non-blank lines share. */
+function dedent(lines: string[]) {
+  const indents = lines
+    .filter((line) => line.trim())
+    .map((line) => /^\s*/.exec(line)?.[0].length ?? 0)
+  const indent = Math.min(...indents)
+
+  return lines.map((line) => (line.trim() ? line.slice(indent) : '')).join('\n')
+}
+
+/**
+ * The template, script and style blocks of a Vue file, as Vue reads them: the first and last line
+ * of each block's content, and Shiki's language for it.
+ */
+function vueBlocks(text: string) {
+  const { template, script, scriptSetup, styles } = parse(text).descriptor
+
+  return [template, script, scriptSetup, ...styles]
+    .filter((block) => block !== null)
+    .map((block) => ({
+      start: block.loc.start.line,
+      end: block.loc.end.line,
+      language: blockLanguage(block),
+    }))
+}
+
+/**
+ * Shiki's language for a block of a Vue file. A block's `lang` names it as an extension names a
+ * file's.
+ */
+function blockLanguage(block: SFCBlock) {
+  if (block.lang) return languages[block.lang] ?? 'text'
+  if (block.type === 'template') return 'vue-html'
+  return block.type === 'style' ? 'css' : 'javascript'
+}
+
+let highlighter: Promise<Highlighter> | undefined
+
+/** Highlights code with the design system's code theme, in Shiki's language for it. */
+async function highlight(code: string, language: string) {
+  highlighter ??= createHighlighter({
+    themes: [codeTheme],
+    langs: [...Object.values(languages), 'vue-html'],
+  })
+
+  // A final newline would be drawn as an empty last line.
+  return (await highlighter).codeToHtml(code.replace(/\n$/, ''), {
+    lang: language,
+    theme: codeTheme.name,
+  })
+}
+
+/**
+ * Reads a file and makes what its `?source` import gives.
+ *
+ * @param file The file's absolute path.
+ * @param rootDir The project's root, which the path it gives starts from.
+ */
+export async function readSource(file: string, rootDir: string): Promise<DemoSource> {
+  const lang = extname(file).slice(1)
+  const language = languages[lang] ?? 'text'
+
+  let cut: ReturnType<typeof cutRegions>
+  try {
+    cut = cutRegions(await readFile(file, 'utf8'), language)
+  } catch (error) {
+    throw new Error(`${file}: ${(error as Error).message}`, { cause: error })
+  }
+
+  const regions: Record<string, DemoSourceRegion> = {}
+  for (const [name, region] of Object.entries(cut.regions)) {
+    regions[name] = { code: region.code, html: await highlight(region.code, region.language) }
+  }
+
+  return {
+    name: basename(file),
+    path: relative(rootDir, file).split(sep).join('/'),
+    lang,
+    code: cut.code,
+    html: await highlight(cut.code, language),
+    regions,
+  }
+}
+
+/**
+ * The Vite plugin that makes an import ending in `?source` give the file's DemoSource.
+ *
+ * @param rootDir The project's root, which each source's path starts from.
+ */
+export function demoSourcePlugin(rootDir: string) {
+  return {
+    name: 'demo-source',
+    enforce: 'pre',
+    async resolveId(id, importer) {
+      if (!id.endsWith(QUERY)) return
+      const resolved = await this.resolve(id.slice(0, -QUERY.length), importer, { skipSelf: true })
+      if (resolved) return PREFIX + resolved.id + SUFFIX
+    },
+    async load(id) {
+      if (!id.startsWith(PREFIX)) return
+      const file = id.slice(PREFIX.length, -SUFFIX.length)
+      this.addWatchFile(file)
+      return `export default ${JSON.stringify(await readSource(file, rootDir))}`
+    },
+    // A module that takes its own updates, as a Vue component does, stops an update there, so
+    // what imports the file's source would keep the old one. It runs after the Vue plugin, which
+    // replaces the list of modules to update with its own.
+    hotUpdate: {
+      order: 'post',
+      handler({ file, modules }) {
+        const source = this.environment.moduleGraph.getModuleById(PREFIX + file + SUFFIX)
+        if (source) return [...modules, source]
+      },
+    },
+  } satisfies VitePlugin
+}
+
+export default defineNuxtModule({
+  meta: { name: 'demo-source' },
+  setup(_options, nuxt) {
+    addVitePlugin(demoSourcePlugin(nuxt.options.rootDir))
+  },
+})
