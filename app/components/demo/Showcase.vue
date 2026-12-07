@@ -1,0 +1,275 @@
+<script lang="ts">
+/** What a demo is about, shown as the tag in the bar of its text. */
+export type DemoKind = 'component' | 'page' | 'composable' | 'store' | 'request'
+</script>
+
+<script setup lang="ts">
+import type { DemoLayout } from './Stage.vue'
+
+/**
+ * The page of a demo. On a wide screen it is two equal halves: the running example on the left,
+ * and on the right the title, the lead and the explanation, which scroll on their own under a
+ * bar that stays. Below 64rem it is one column: the title, the example, then the text.
+ *
+ * On a wide screen it fills the height the page gives it; with none it grows and the page scrolls.
+ */
+const props = withDefaults(
+  defineProps<{
+    /** The title of the page, its h1. */
+    title: string
+    kind: DemoKind
+    /** The path in the bar of the text. By default the segments of the route. */
+    path?: readonly string[]
+    layout?: DemoLayout
+  }>(),
+  { path: undefined, layout: 'top' },
+)
+
+defineSlots<{
+  /** The running example. */
+  example: () => unknown
+  /** The paragraph under the title. */
+  lead?: () => unknown
+  /** The explanation, as plain HTML: it is set in the design system's prose styles. */
+  default?: () => unknown
+}>()
+
+const route = useRoute()
+const segments = computed(
+  () => props.path ?? route.path.split('/').filter(Boolean).map(decodeURIComponent),
+)
+
+const id = useId()
+</script>
+
+<template>
+  <article class="demo-showcase" :aria-labelledby="`${id}-title`">
+    <section class="demo-showcase__stage" :aria-labelledby="`${id}-stage`">
+      <div class="demo-showcase__bar">
+        <span :id="`${id}-stage`" class="demo-showcase__bar-label">Example</span>
+      </div>
+      <DemoStage :layout="layout">
+        <slot name="example" />
+      </DemoStage>
+    </section>
+
+    <!-- The half scrolls on its own, so the keyboard can reach it. -->
+    <div class="demo-showcase__text" role="region" aria-label="Explanation" tabindex="0">
+      <div class="demo-showcase__bar demo-showcase__bar--text">
+        <p class="ws-crumb demo-showcase__path">
+          <span v-for="(segment, index) in segments" :key="index">{{ segment }}</span>
+        </p>
+        <UBadge class="demo-showcase__kind" :label="kind" color="neutral" variant="outline" />
+      </div>
+
+      <header class="demo-showcase__head ws-prose">
+        <h1 :id="`${id}-title`">{{ title }}</h1>
+        <p v-if="$slots.lead"><slot name="lead" /></p>
+      </header>
+
+      <div v-if="$slots.default" class="demo-showcase__body ws-prose">
+        <slot />
+      </div>
+    </div>
+  </article>
+</template>
+
+<style scoped>
+.demo-showcase {
+  /* the bars of both halves, as tall as the design system's tab bar */
+  --demo-showcase-bar: var(--ws-size-tab-bar);
+
+  /* the edge the label of the example's bar stands on, as the example and its code do */
+  --demo-showcase-gutter: var(--ws-space-16);
+
+  /* the edge the path, the title and the text stand on */
+  --demo-showcase-text-gutter: var(--ws-space-48);
+
+  /* how tall the example's panel is where the page scrolls, below 64rem */
+  --demo-showcase-stage-height: clamp(20rem, 60svh, 32rem);
+
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  min-height: 0;
+}
+
+/*
+ * The head of a half. Its content is centered in its whole height: a padding as thick as its rule
+ * stands across from the rule, so what is in it lands on whole pixels.
+ */
+.demo-showcase__bar {
+  display: flex;
+  align-items: center;
+  gap: var(--ws-space-12);
+  height: var(--demo-showcase-bar);
+  padding-block-start: var(--ws-border-width-thin);
+  padding-inline: var(--demo-showcase-gutter);
+  border-bottom: var(--ws-border-width-thin) solid var(--ws-color-border);
+  background: var(--ws-color-surface);
+}
+
+.demo-showcase__bar-label {
+  color: var(--ws-color-text-secondary);
+  font: var(--ws-text-label-sm);
+  white-space: nowrap;
+}
+
+/* ---- the left half: the running example */
+
+.demo-showcase__stage {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  border-inline-end: var(--ws-border-width-thin) solid var(--ws-color-border);
+}
+
+/* ---- the right half: the explanation */
+
+.demo-showcase__text {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  container: demo-showcase-text / inline-size;
+}
+
+/* the ring of a half that scrolls is drawn inside it, so no edge cuts it off */
+.demo-showcase__text:focus-visible {
+  border-radius: 0;
+  outline-offset: calc(-1 * var(--ws-border-width-medium));
+}
+
+.demo-showcase__bar--text,
+.demo-showcase__head,
+.demo-showcase__body {
+  /*
+   * The text is never wider than the system's measure: on a very wide screen what is left goes to
+   * the end of the line. The bar's tag ends where the text does.
+   */
+  --demo-showcase-text-end: max(
+    var(--demo-showcase-text-gutter),
+    100cqi - var(--ws-size-content) - var(--demo-showcase-text-gutter)
+  );
+
+  padding-inline: var(--demo-showcase-text-gutter) var(--demo-showcase-text-end);
+}
+
+/* The path of the page stays in view while its text scrolls under it. */
+.demo-showcase__bar--text {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+}
+
+/* The design system's crumb, at the size of the bar's labels, so the two halves share a baseline. */
+.demo-showcase__path {
+  min-width: 0;
+  overflow: hidden;
+  font: var(--ws-text-label-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.demo-showcase__kind {
+  flex: none;
+  margin-inline-start: auto;
+}
+
+.demo-showcase__head {
+  padding-block: var(--ws-space-40) 0;
+}
+
+.demo-showcase__body {
+  padding-block: var(--ws-space-32) var(--ws-space-64);
+}
+
+/* A half is never as wide as the page the system sets full-size headings on. */
+.demo-showcase__head h1 {
+  font: var(--ws-text-h1-compact);
+  letter-spacing: var(--ws-text-h1-compact-letter-spacing);
+}
+
+.demo-showcase__body :deep(h2) {
+  font: var(--ws-text-h2-compact);
+  letter-spacing: var(--ws-text-h2-compact-letter-spacing);
+}
+
+/* a heading a link lands on is not hidden under the pinned bar */
+.demo-showcase__body :deep(:is(h2, h3, h4)) {
+  scroll-margin-top: var(--demo-showcase-bar);
+}
+
+@container demo-showcase-text (width < 36rem) {
+  .demo-showcase__bar--text,
+  .demo-showcase__head,
+  .demo-showcase__body {
+    --demo-showcase-text-gutter: var(--ws-space-32);
+  }
+}
+
+/* ---- below 64rem: one column, and the page scrolls. The title, the example, then the text. */
+
+@media (width < 64rem) {
+  .demo-showcase {
+    grid-template-rows: none;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* The half's parts take their places in the column. Its head holds no control, so the order of focus is still the order on screen. */
+  .demo-showcase__text {
+    display: contents;
+  }
+
+  .demo-showcase__bar--text,
+  .demo-showcase__head,
+  .demo-showcase__body {
+    --demo-showcase-text-gutter: var(--ws-space-16);
+    --demo-showcase-text-end: var(--demo-showcase-text-gutter);
+
+    /* the text is never wider than the system's measure, and the tag and the lead end where it does */
+    max-width: calc(var(--ws-size-content) + 2 * var(--demo-showcase-text-gutter));
+  }
+
+  /* the path is a plain line here, and whole: it wraps beside the tag */
+  .demo-showcase__bar--text {
+    position: static;
+    order: 1;
+    align-items: baseline;
+    height: auto;
+    padding-block: var(--ws-space-20) 0;
+    border-bottom: 0;
+  }
+
+  .demo-showcase__path {
+    white-space: normal;
+  }
+
+  .demo-showcase__head {
+    order: 2;
+    padding-block: var(--ws-space-12) var(--ws-space-24);
+  }
+
+  .demo-showcase__stage {
+    grid-template-rows: auto var(--demo-showcase-stage-height);
+    order: 3;
+    border-block: var(--ws-border-width-thin) solid var(--ws-color-border);
+    border-inline-end: 0;
+  }
+
+  .demo-showcase__body {
+    order: 4;
+    padding-block: var(--ws-space-32) var(--ws-space-48);
+  }
+
+  /* a section that opens the text has the example's edge over it already */
+  .demo-showcase__body > :deep(h2:first-child) {
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .demo-showcase__body > :deep(h2:first-child)::before {
+    top: 0;
+  }
+}
+</style>

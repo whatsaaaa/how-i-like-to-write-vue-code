@@ -23,7 +23,11 @@ export default defineNuxtConfig({
         '../*.config.ts',
         // The type of a ?source import, which modules/demo-source.ts makes
         '../shared/demo-source.d.ts',
-        '../test/**/*.ts',
+        // The tests that run outside the app, and the browser tests. The ones in tests/nuxt run in
+        // the app, and @nuxt/test-utils checks them as part of it
+        '../tests/*.ts',
+        '../tests/fixtures/**/*.ts',
+        '../tests/browser/**/*.ts',
       ],
     },
   },

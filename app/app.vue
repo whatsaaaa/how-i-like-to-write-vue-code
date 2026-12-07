@@ -1,8 +1,8 @@
 <template>
   <UApp>
-    <div>
-      <NuxtRouteAnnouncer />
-      <NuxtWelcome />
-    </div>
+    <NuxtRouteAnnouncer />
+    <NuxtLayout>
+      <NuxtPage />
+    </NuxtLayout>
   </UApp>
 </template>

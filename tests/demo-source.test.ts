@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { cutRegions, demoSourcePlugin, readSource } from '../modules/demo-source'
 
 const rootDir = fileURLToPath(new URL('..', import.meta.url))
-const fixtures = join(rootDir, 'test/fixtures/demo-source')
+const fixtures = join(rootDir, 'tests/fixtures/demo-source')
 const fixture = (name: string) => join(fixtures, name)
 
 /**
@@ -55,7 +55,7 @@ describe('the ?source import', () => {
 
     expect(source).toMatchObject({
       name: 'plain.ts',
-      path: 'test/fixtures/demo-source/plain.ts',
+      path: 'tests/fixtures/demo-source/plain.ts',
       lang: 'ts',
       code: await readFile(fixture('plain.ts'), 'utf8'),
       regions: {},
