@@ -18,14 +18,17 @@ You need Node.js (22.18 or later on 22, or 24.12 or later) and [pnpm](https://pn
 pnpm install
 ```
 
-| Command           | What it does                                         |
-| ----------------- | ---------------------------------------------------- |
-| `pnpm dev`        | Starts the app on a local server                     |
-| `pnpm build`      | Builds the app into `.output/`                       |
-| `pnpm test`       | Runs the unit tests                                  |
-| `pnpm lint`       | Checks the code, the stylesheets, fixing what it can |
-| `pnpm type-check` | Type-checks everything                               |
-| `pnpm format`     | Formats everything                                   |
+The browser tests run in Playwright's Chromium, which `pnpm exec playwright install chromium` installs once.
+
+| Command             | What it does                                         |
+| ------------------- | ---------------------------------------------------- |
+| `pnpm dev`          | Starts the app on a local server                     |
+| `pnpm build`        | Builds the app into `.output/`                       |
+| `pnpm test`         | Runs the unit tests                                  |
+| `pnpm test:browser` | Builds the app and runs the browser tests            |
+| `pnpm lint`         | Checks the code, the stylesheets, fixing what it can |
+| `pnpm type-check`   | Type-checks everything                               |
+| `pnpm format`       | Formats everything                                   |
 
 ## License
 
