@@ -33,7 +33,8 @@ const parts = (page: Page) => {
     showcase,
     stage: showcase.locator('.demo-showcase__stage'),
     stageBar: showcase.locator('.demo-showcase__stage > .demo-showcase__bar'),
-    stageLabel: showcase.locator('.demo-showcase__bar-label'),
+    viewSwitch: showcase.getByRole('group', { name: 'View' }),
+    preview: showcase.getByRole('button', { name: 'Preview' }),
     text: showcase.getByRole('region', { name: 'Explanation' }),
     textBar: showcase.locator('.demo-showcase__bar--text'),
     path: showcase.locator('.demo-showcase__path'),
@@ -79,13 +80,13 @@ for (const theme of THEMES) {
 
     test('the two bars are one height, on one line, with one baseline', async ({ page }) => {
       await open(page, PATH, theme)
-      const { stageBar, textBar, stageLabel, path, kindLabel } = parts(page)
+      const { stageBar, textBar, preview, path, kindLabel } = parts(page)
       const [left, right] = [await box(stageBar), await box(textBar)]
       expect(left.height).toBe(48)
       expect(right.height).toBe(left.height)
       expect(right.y).toBe(left.y)
 
-      const label = await baseline(stageLabel)
+      const label = await baseline(preview)
       expect(await baseline(path)).toBe(label)
       expect(await baseline(kindLabel)).toBe(label)
     })
@@ -148,11 +149,11 @@ for (const { name, viewport, isMobile, hasTouch } of ONE_COLUMN) {
         page,
       }) => {
         await open(page, PATH, theme)
-        const { path, kindLabel, title, stageLabel } = parts(page)
+        const { path, kindLabel, title, viewSwitch } = parts(page)
         expect(await baseline(kindLabel)).toBe(await baseline(path))
         const edge = (await box(title)).x
         expect(edge).toBe(16)
-        expect((await box(stageLabel)).x).toBe(edge)
+        expect((await box(viewSwitch)).x).toBe(edge)
       })
 
       test('the tag and the lead end where the text does', async ({ page }) => {

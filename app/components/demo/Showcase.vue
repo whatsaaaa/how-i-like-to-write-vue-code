@@ -18,6 +18,8 @@ const props = withDefaults(
     /** The title of the page, its h1. */
     title: string
     kind: DemoKind
+    /** The files the example runs, as `?source` imports give them, in the order of their tabs. */
+    sources: readonly [DemoSource, ...DemoSource[]]
     /** The path in the bar of the text. By default the segments of the route. */
     path?: readonly string[]
     layout?: DemoLayout
@@ -40,17 +42,33 @@ const segments = computed(
 )
 
 const id = useId()
+
+const { view, file } = useDemoAddress(() =>
+  demoFileLabels(props.sources.map((source) => source.path)),
+)
+
+/** What the polite status region says: a change not everyone can see, as "Copied user.ts". */
+const status = ref('')
+async function say(message: string) {
+  // emptied first, so a message said twice in a row still changes the region and is said again
+  status.value = ''
+  await nextTick()
+  status.value = message
+}
 </script>
 
 <template>
   <article class="demo-showcase" :aria-labelledby="`${id}-title`">
-    <section class="demo-showcase__stage" :aria-labelledby="`${id}-stage`">
+    <section class="demo-showcase__stage" aria-label="Example and its code">
       <div class="demo-showcase__bar">
-        <span :id="`${id}-stage`" class="demo-showcase__bar-label">Example</span>
+        <DemoViewSwitch v-model="view" />
       </div>
-      <DemoStage :layout="layout">
+      <!-- The panel that does not show stays in the page: the example keeps its state. -->
+      <DemoStage :layout="layout" :hidden="view !== 'preview'">
         <slot name="example" />
       </DemoStage>
+      <DemoCode v-model:file="file" :sources="sources" :hidden="view !== 'code'" @status="say" />
+      <p class="ws-visually-hidden" role="status">{{ status }}</p>
     </section>
 
     <!-- The half scrolls on its own, so the keyboard can reach it. -->
@@ -79,7 +97,7 @@ const id = useId()
   /* the bars of both halves, as tall as the design system's tab bar */
   --demo-showcase-bar: var(--ws-size-tab-bar);
 
-  /* the edge the label of the example's bar stands on, as the example and its code do */
+  /* the edge the view switch stands on, as the first file's name and the code do */
   --demo-showcase-gutter: var(--ws-space-16);
 
   /* the edge the path, the title and the text stand on */
@@ -107,12 +125,6 @@ const id = useId()
   padding-inline: var(--demo-showcase-gutter);
   border-bottom: var(--ws-border-width-thin) solid var(--ws-color-border);
   background: var(--ws-color-surface);
-}
-
-.demo-showcase__bar-label {
-  color: var(--ws-color-text-secondary);
-  font: var(--ws-text-label-sm);
-  white-space: nowrap;
 }
 
 /* ---- the left half: the running example */
