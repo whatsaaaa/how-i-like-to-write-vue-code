@@ -22,6 +22,18 @@ const clickCounterLanguages: Record<string, string> = {
   style: 'css',
 }
 
+/**
+ * The language cutRegions gives each region of a .vue fixture. In GenericList.vue the formatter
+ * wrapped the tag of the `<script setup lang="ts">` that holds the props region over five lines,
+ * the scripts region starts in one script and ends in the other, and the styles region starts in
+ * one style and ends in the other.
+ */
+async function vueRegionLanguages(name: string) {
+  const { regions } = cutRegions(await readFile(fixture(name), 'utf8'), 'vue')
+
+  return Object.fromEntries(Object.entries(regions).map(([key, region]) => [key, region.language]))
+}
+
 /** What the ?source import of a fixture gives, through the plugin's two hooks as Vite calls them. */
 async function importSource(name: string) {
   const plugin = demoSourcePlugin(rootDir)
@@ -118,6 +130,27 @@ describe('the ?source import', () => {
       expect(region.html).toBe(await codeToHtml(region.code.trimEnd(), { lang, theme: codeTheme }))
     }
   })
+
+  it('adds the source of a changed file to the modules Vite updates', async () => {
+    const { id } = await importSource('ClickCounter.vue')
+    const plugin = demoSourcePlugin(rootDir)
+    const component = { id: fixture('ClickCounter.vue') }
+    const source = { id }
+    const environment = {
+      moduleGraph: { getModuleById: (moduleId: string) => (moduleId === id ? source : undefined) },
+    }
+    const update = (file: string) =>
+      plugin.hotUpdate.handler.call(
+        { environment } as never,
+        {
+          file,
+          modules: [component],
+        } as never,
+      )
+
+    expect(update(fixture('ClickCounter.vue'))).toEqual([component, source])
+    expect(update(fixture('plain.ts'))).toBeUndefined()
+  })
 })
 
 describe('cutRegions', () => {
@@ -145,11 +178,16 @@ describe('cutRegions', () => {
   })
 
   it("gives a .vue file's region the language of its block", async () => {
-    const { regions } = cutRegions(await readFile(fixture('ClickCounter.vue'), 'utf8'), 'vue')
+    expect(await vueRegionLanguages('ClickCounter.vue')).toEqual(clickCounterLanguages)
+  })
 
-    expect(
-      Object.fromEntries(Object.entries(regions).map(([name, region]) => [name, region.language])),
-    ).toEqual(clickCounterLanguages)
+  it('finds the blocks of a .vue file as Vue does', async () => {
+    expect(await vueRegionLanguages('GenericList.vue')).toEqual({
+      item: 'typescript',
+      props: 'typescript',
+      scripts: 'vue',
+      styles: 'vue',
+    })
   })
 
   it('takes a name an object already has', () => {

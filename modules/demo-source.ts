@@ -8,6 +8,7 @@ import { addVitePlugin, defineNuxtModule } from '@nuxt/kit'
 import { codeTheme } from '@whatsaaaa/design-system/shiki'
 import type { VitePlugin } from 'nuxt/schema'
 import { createHighlighter, type Highlighter } from 'shiki'
+import { parse, type SFCBlock } from 'vue/compiler-sfc'
 
 const QUERY = '?source'
 const PREFIX = '\0demo-source:'
@@ -37,11 +38,15 @@ interface RegionText {
  * Regions may nest. A region's code is its lines without marker lines, without the indent they
  * share. The rest of the file is kept as it is.
  *
+ * A region has the file's language, but a region of a Vue file that is in one block has the
+ * block's language: the script's, CSS for a style, Vue's template language for the template.
+ *
  * @param text The file's text.
  * @param language Shiki's language for the file.
  */
 export function cutRegions(text: string, language: string) {
   const lines = text.split('\n')
+  const blocks = language === 'vue' ? vueBlocks(text) : []
   const kept: string[] = []
   const open: { name: string; start: number; lines: string[] }[] = []
   const regions: Record<string, RegionText> = {}
@@ -84,10 +89,8 @@ export function cutRegions(text: string, language: string) {
     if (!region.lines.some((regionLine) => regionLine.trim())) {
       throw new Error(`Line ${region.start + 1}: the region "${region.name}" is empty`)
     }
-    regions[region.name] = {
-      code: dedent(region.lines),
-      language: regionLanguage(lines, region.start, index, language),
-    }
+    const block = blocks.find(({ start, end }) => start <= region.start + 1 && lineNumber <= end)
+    regions[region.name] = { code: dedent(region.lines), language: block?.language ?? language }
   }
 
   const unclosed = open.pop()
@@ -121,34 +124,29 @@ function dedent(lines: string[]) {
 }
 
 /**
- * Shiki's language for a region. In a Vue file it is the language of the block the region is in:
- * the script's, CSS for a style, Vue's template language for the template.
+ * The template, script and style blocks of a Vue file, as Vue reads them: the first and last line
+ * of each block's content, and Shiki's language for it.
  */
-function regionLanguage(lines: string[], start: number, end: number, language: string) {
-  if (language !== 'vue') return language
+function vueBlocks(text: string) {
+  const { template, script, scriptSetup, styles } = parse(text).descriptor
 
-  const block = vueBlockAt(lines, start)
-  return block === vueBlockAt(lines, end) ? block : language
+  return [template, script, scriptSetup, ...styles]
+    .filter((block) => block !== null)
+    .map((block) => ({
+      start: block.loc.start.line,
+      end: block.loc.end.line,
+      language: blockLanguage(block),
+    }))
 }
 
-/** Shiki's language for the top-level block of a Vue file that holds the given line. */
-function vueBlockAt(lines: string[], index: number) {
-  let block = 'vue'
-  for (const line of lines.slice(0, index)) {
-    const tag = /^<(\/?)(template|script|style)\b([^>]*)>/.exec(line)
-    if (!tag) continue
-    if (tag[1]) {
-      block = 'vue'
-    } else if (tag[2] === 'template') {
-      block = 'vue-html'
-    } else if (tag[2] === 'style') {
-      block = 'css'
-    } else {
-      block = /\blang=["']ts["']/.test(tag[3] ?? '') ? 'typescript' : 'javascript'
-    }
-  }
-
-  return block
+/**
+ * Shiki's language for a block of a Vue file. A block's `lang` names it as an extension names a
+ * file's.
+ */
+function blockLanguage(block: SFCBlock) {
+  if (block.lang) return languages[block.lang] ?? 'text'
+  if (block.type === 'template') return 'vue-html'
+  return block.type === 'style' ? 'css' : 'javascript'
 }
 
 let highlighter: Promise<Highlighter> | undefined
@@ -218,6 +216,16 @@ export function demoSourcePlugin(rootDir: string) {
       const file = id.slice(PREFIX.length, -SUFFIX.length)
       this.addWatchFile(file)
       return `export default ${JSON.stringify(await readSource(file, rootDir))}`
+    },
+    // A module that takes its own updates, as a Vue component does, stops an update there, so
+    // what imports the file's source would keep the old one. It runs after the Vue plugin, which
+    // replaces the list of modules to update with its own.
+    hotUpdate: {
+      order: 'post',
+      handler({ file, modules }) {
+        const source = this.environment.moduleGraph.getModuleById(PREFIX + file + SUFFIX)
+        if (source) return [...modules, source]
+      },
     },
   } satisfies VitePlugin
 }
