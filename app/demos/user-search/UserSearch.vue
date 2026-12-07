@@ -1,24 +1,19 @@
 <script setup lang="ts">
-import { useId } from 'vue'
 import { useUserSearch } from './useUserSearch'
 
 const { term, users, status, isEmpty, retry } = useUserSearch()
-
-const id = useId()
 </script>
 
 <template>
   <form class="user-search" role="search" @submit.prevent>
-    <label class="user-search__label" :for="`${id}-term`">Name or city</label>
-    <input
-      :id="`${id}-term`"
-      v-model="term"
-      class="user-search__field"
-      type="search"
-      autocomplete="off"
-      :aria-describedby="`${id}-hint`"
-    />
-    <p :id="`${id}-hint`" class="user-search__hint">Try "ma", "Niš" or "zz".</p>
+    <UFormField label="Name or city" help='Try "ma", "Niš" or "zz".'>
+      <UInput
+        v-model="term"
+        class="user-search__field"
+        type="search"
+        :ui="{ base: '[&::-webkit-search-cancel-button]:appearance-none' }"
+      />
+    </UFormField>
 
     <p class="user-search__status" role="status">
       <span v-if="status === 'loading'" class="ws-state ws-state--active">Searching</span>
@@ -29,7 +24,14 @@ const id = useId()
     <aside v-if="status === 'failed'" class="ws-callout ws-callout--danger">
       <p class="ws-callout__title">Search failed</p>
       <p>The users could not be loaded.</p>
-      <button class="user-search__retry" type="button" @click="retry">Try again</button>
+      <UButton
+        class="user-search__retry"
+        label="Try again"
+        color="neutral"
+        variant="outline"
+        size="sm"
+        @click="retry"
+      />
     </aside>
 
     <ul v-else-if="users.length" class="user-search__results">
@@ -63,36 +65,8 @@ const id = useId()
   max-width: 26rem;
 }
 
-.user-search__label {
-  color: var(--ws-field-label-text-rest);
-  font: var(--ws-text-label);
-  font-weight: var(--ws-font-weight-semibold);
-}
-
 .user-search__field {
-  height: var(--ws-control-height-md);
-  margin-top: var(--ws-space-6);
-  padding-inline: var(--ws-space-12);
-  border: var(--ws-control-border-width-rest) solid var(--ws-field-border-rest);
-  border-radius: var(--ws-control-radius);
-  background: var(--ws-field-bg-rest);
-  color: var(--ws-field-text-rest);
-  font: inherit;
-}
-
-.user-search__field:hover {
-  border-color: var(--ws-field-border-hover);
-}
-
-/* The browser's own button that clears the field has no look of the design system's. */
-.user-search__field::-webkit-search-cancel-button {
-  appearance: none;
-}
-
-.user-search__hint {
-  margin-top: var(--ws-space-6);
-  color: var(--ws-field-help-text-rest);
-  font: var(--ws-text-caption);
+  width: 100%;
 }
 
 .user-search__status {
@@ -122,21 +96,7 @@ const id = useId()
 }
 
 .user-search__retry {
-  height: var(--ws-control-height-sm);
   margin-top: var(--ws-space-10);
-  padding-inline: var(--ws-space-12);
-  border: var(--ws-control-border-width-rest) solid var(--ws-button-secondary-border-rest);
-  border-radius: var(--ws-control-radius);
-  background: none;
-  color: var(--ws-button-secondary-text-rest);
-  font: var(--ws-text-label-sm);
-  font-weight: var(--ws-font-weight-semibold);
-  cursor: pointer;
-}
-
-.user-search__retry:hover {
-  border-color: var(--ws-button-secondary-border-hover);
-  background: var(--ws-button-secondary-bg-hover);
 }
 
 .user-search__state {

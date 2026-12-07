@@ -56,10 +56,10 @@ useSeoMeta({
 
     <h2 id="one-request-at-a-time">One request at a time</h2>
     <p>
-      Each search aborts the one before it with an <code>AbortController</code>, and the request
-      helper in <code>users.api.ts</code> passes the signal on to <code>$fetch</code>. An answer
-      that arrives late is dropped instead of overwriting a newer one, and a request that was
-      aborted does not count as failed.
+      A new term aborts the request still on its way with an <code>AbortController</code>, and the
+      request helper in <code>users.api.ts</code> passes the signal on to <code>$fetch</code>. The
+      answer on screen goes at the same keystroke, so the list never shows an answer under a term it
+      was not for, and a request that was aborted does not count as failed.
     </p>
 
     <h2 id="four-states-one-status">Four states, one status</h2>
@@ -98,12 +98,25 @@ useSeoMeta({
     </div>
 
     <h2 id="files">Files</h2>
-    <p>The demo is four files, in <code>app/demos/user-search/</code>:</p>
+    <p>The demo is six files. Four are in <code>app/demos/user-search/</code>:</p>
     <ul>
       <li><code>useUserSearch.ts</code>: the composable, the subject of this demo</li>
       <li><code>UserSearch.vue</code>: the component that uses it</li>
       <li><code>users.api.ts</code>: the request helper</li>
-      <li><code>user.ts</code>: the types the three share</li>
+      <li><code>user.ts</code>: the types they share with the server</li>
+    </ul>
+    <p>
+      The other two answer the request. They are in <code>server/</code>, as Nuxt serves only the
+      routes it finds there:
+    </p>
+    <ul>
+      <li>
+        <code>api/demos/user-search.get.ts</code>: the route the request helper calls,
+        <code>/api/demos/user-search</code>
+      </li>
+      <li>
+        <code>demos/user-search.ts</code>: the people it can find, and how a term matches them
+      </li>
     </ul>
   </DemoShowcase>
 </template>

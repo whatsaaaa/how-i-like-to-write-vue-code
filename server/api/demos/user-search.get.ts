@@ -1,4 +1,4 @@
-import { findUsers } from '../demos/user-search'
+import { findUsers } from '../../demos/user-search'
 
 /** The users whose name or city matches `q`, for the user search example. */
 export default defineEventHandler((event) => {

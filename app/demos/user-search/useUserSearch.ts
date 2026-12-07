@@ -16,11 +16,17 @@ export function useUserSearch({ debounce = 250 }: UseUserSearchOptions = {}) {
   let timer: ReturnType<typeof setTimeout> | undefined
   let request: AbortController | undefined
 
-  async function search(value: string) {
+  /** Drops the answer and the request still on its way, so neither outlives the term it was for. */
+  function reset(next: SearchStatus) {
     request?.abort()
+    users.value = []
+    status.value = next
+  }
+
+  async function search(value: string) {
+    reset('loading')
     const current = new AbortController()
     request = current
-    status.value = 'loading'
 
     try {
       users.value = await fetchUsers(value, current.signal)
@@ -28,23 +34,19 @@ export function useUserSearch({ debounce = 250 }: UseUserSearchOptions = {}) {
     } catch {
       // A request that a newer one replaced did not fail: its answer is no longer wanted.
       if (current.signal.aborted) return
-      users.value = []
       status.value = 'failed'
     }
   }
 
-  function clear() {
-    request?.abort()
-    users.value = []
-    status.value = 'idle'
-  }
-
-  watch(term, (value) => {
-    clearTimeout(timer)
-    const trimmed = value.trim()
-    if (!trimmed) return clear()
-    timer = setTimeout(() => search(trimmed), debounce)
-  })
+  watch(
+    () => term.value.trim(),
+    (trimmed) => {
+      clearTimeout(timer)
+      if (!trimmed) return reset('idle')
+      reset('loading')
+      timer = setTimeout(() => search(trimmed), debounce)
+    },
+  )
 
   onScopeDispose(() => {
     clearTimeout(timer)

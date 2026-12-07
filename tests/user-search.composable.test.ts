@@ -83,6 +83,48 @@ describe('useUserSearch', () => {
     expect(users.value).toEqual([marko])
   })
 
+  it('drops the answer to the term before as soon as the term changes', async () => {
+    vi.mocked(fetchUsers).mockResolvedValueOnce([]).mockReturnValueOnce(pending().promise)
+    const { term, users, status, isEmpty } = setup()
+
+    await type(term, 'max')
+    await vi.waitFor(() => expect(status.value).toBe('done'))
+    expect(isEmpty.value).toBe(true)
+
+    // "ma" finds Marko and Ana: nobody may say it matches no one while its search waits
+    term.value = 'ma'
+    await nextTick()
+    expect(fetchUsers).toHaveBeenCalledOnce()
+    expect(isEmpty.value).toBe(false)
+    expect(status.value).toBe('loading')
+    expect(users.value).toEqual([])
+  })
+
+  it('drops the request on its way as soon as the term changes', async () => {
+    // answers after 100 ms, and fails at once when it is aborted, as fetch does
+    vi.mocked(fetchUsers).mockImplementationOnce(
+      (_term, signal) =>
+        new Promise((resolve, reject) => {
+          const timer = setTimeout(() => resolve([marko, ana]), 100)
+          signal?.addEventListener('abort', () => {
+            clearTimeout(timer)
+            reject(signal.reason)
+          })
+        }),
+    )
+    const { term, users, status } = setup()
+
+    await type(term, 'ma')
+    term.value = 'maz'
+    await nextTick()
+    expect(vi.mocked(fetchUsers).mock.calls[0]?.[1]?.aborted).toBe(true)
+
+    // the answer for "ma" was due before the search for "maz" starts
+    await vi.advanceTimersByTimeAsync(100)
+    expect(status.value).toBe('loading')
+    expect(users.value).toEqual([])
+  })
+
   it('says nobody matches when the answer is empty', async () => {
     vi.mocked(fetchUsers).mockResolvedValue([])
     const { term, status, isEmpty } = setup()
