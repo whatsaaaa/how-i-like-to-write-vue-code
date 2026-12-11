@@ -7,14 +7,12 @@ export type DemoLayout = 'top' | 'center' | 'fill'
 </script>
 
 <script setup lang="ts">
-import { DEMO_LOADING_DELAY } from './Loading.vue'
-
 /**
  * The panel the running example stands in, which keeps the rest of the demo working whatever the
  * example does:
  *
  * - while the example is still loading, an async component or a client-only one, it says so, but
- *   only once the load has taken longer than DEMO_LOADING_DELAY;
+ *   only once the load has taken longer than 200 ms;
  * - when the example throws, it stops it and says so, with the error's message and a way to start
  *   it again, and the error goes no further: the code and the explanation stay usable;
  * - reset() starts the example again from nothing.
@@ -57,35 +55,48 @@ onErrorCaptured((error) => {
 })
 
 /*
- * Whether the example has rendered nothing yet, no element and no words, as a client-only one has
- * not until it has loaded: the stage then says it is loading, once the delay has passed, and the
- * stylesheet times it. The stage looks at the example once it is in the page, and again whenever
- * it changes. Until it has looked at the one the server rendered, this is undefined, and the
- * stylesheet tells by the example's shape, as the app is not running yet.
+ * Whether the example is still loading: from its start until it first renders, which ends it for
+ * as long as it is mounted, whatever it shows later. While it loads, the stage says so, once the
+ * stylesheet's delay has passed. An async example loads while it is not in the page yet, and a
+ * client-only one while it is there with nothing rendered. Until the stage has looked at the
+ * example the server rendered, this is undefined: the app is not running yet, and the stylesheet
+ * tells by the example's shape.
  */
 const nuxtApp = useNuxtApp()
-const empty = ref<boolean | undefined>(
-  import.meta.client && !nuxtApp.isHydrating ? false : undefined,
+const loading = ref<boolean | undefined>(
+  import.meta.client && !nuxtApp.isHydrating ? true : undefined,
 )
 const example = useTemplateRef('example')
 
+/**
+ * Whether an example has rendered: it shows words, or any element but the lone empty span or div
+ * a client-only one stands in with until it has loaded. A comment, as Vue leaves in place of what
+ * is not there yet, is nothing.
+ */
+function hasRendered(element: Element) {
+  if (element.textContent?.trim()) return true
+  const only = element.firstElementChild
+  if (!only) return false
+  return element.childElementCount > 1 || only.childElementCount > 0 || !only.matches('span, div')
+}
+
 watch(example, (element, _, onCleanup) => {
   if (!element) return
-  const look = () => (empty.value = !element.childElementCount && !element.textContent?.trim())
-  const observer = new MutationObserver(look)
+  loading.value = !hasRendered(element)
+  if (!loading.value) return
+  const observer = new MutationObserver((records, self) => {
+    if (!hasRendered(element)) return
+    loading.value = false
+    self.disconnect()
+  })
   observer.observe(element, { childList: true, characterData: true, subtree: true })
-  // once what is in it has mounted too: a client-only example only then renders what it holds
-  void nextTick(look)
   onCleanup(() => observer.disconnect())
 })
-
-const waitingDelay = `${DEMO_LOADING_DELAY}ms`
 
 /** Starts the example again from nothing, or loads the page in the frame again. */
 function reset() {
   stopped.value = undefined
-  // the browser starts it this time, and the stage looks at it once it is in the page
-  empty.value = false
+  loading.value = true
   run.value += 1
 }
 
@@ -119,16 +130,11 @@ defineExpose({ reset })
         <div ref="example" class="demo-stage__example">
           <slot />
         </div>
-        <template #fallback>
-          <DemoLoading class="demo-stage__loading" />
-        </template>
       </Suspense>
       <p
-        v-if="empty !== false"
-        class="demo-stage__waiting"
-        :class="{ 'demo-stage__waiting--empty': empty }"
-        :style="{ animationDelay: waitingDelay }"
-        aria-hidden="true"
+        v-if="loading !== false"
+        class="demo-stage__loading"
+        :class="{ 'demo-stage__loading--known': loading }"
       >
         <span class="ws-state">Loading example</span>
       </p>
@@ -199,30 +205,26 @@ defineExpose({ reset })
 
 /* ---- the example still loading, in the middle of the panel */
 
-.demo-stage__loading,
-.demo-stage__waiting {
-  place-self: center;
-}
-
-.demo-stage__waiting {
+/* as tall as the words, so they are where it is placed */
+.demo-stage__loading {
   display: flex;
+  place-self: center;
   margin: 0;
   visibility: hidden;
 }
 
 /*
- * It shows once the stage has seen the example render nothing. Before that, the example's shape
- * tells: the server's placeholder of a client-only example is nothing, or an empty span
- * (<ClientOnly>) or div (a .client component) alone. An example whose root is another empty
- * element, such as an input, has rendered.
+ * It shows once the example has been loading for 200 ms, so a fast load shows nothing. Before the
+ * stage knows, the example's shape tells: the server's placeholder of a client-only example is
+ * nothing, or an empty span (<ClientOnly>) or div (a .client component) alone. An example whose
+ * root is another empty element, such as an input, has rendered.
  */
-.demo-stage__example:is(:empty, :has(> :is(span, div):only-child:empty)) ~ .demo-stage__waiting,
-.demo-stage__waiting--empty {
-  /* after the delay the element's own style gives */
-  animation: demo-stage-waiting 0s forwards;
+.demo-stage__example:is(:empty, :has(> :is(span, div):only-child:empty)) ~ .demo-stage__loading,
+.demo-stage__loading--known {
+  animation: demo-stage-loading 0s 200ms forwards;
 }
 
-@keyframes demo-stage-waiting {
+@keyframes demo-stage-loading {
   to {
     visibility: visible;
   }

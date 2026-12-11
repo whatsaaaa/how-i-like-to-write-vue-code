@@ -490,36 +490,25 @@ describe('the example stopped', () => {
 })
 
 describe('the example loading', () => {
-  /** The words the stage says while the example loads, or nothing. */
-  const loading = (wrapper: VueWrapper) => wrapper.find('.demo-stage__loading').text()
+  /*
+   * How many times the stage has "Loading example" in it. The stylesheet shows it once the example
+   * has been loading for 200 ms, which the browser tests measure.
+   */
+  const said = (wrapper: VueWrapper) =>
+    wrapper.get('.demo-stage').text().split('Loading example').length - 1
 
-  it('says nothing for 200 ms, then that the example is loading, until it has started', async () => {
+  it('says it is loading, once and to everyone, while an async example starts', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const wrapper = await mount(undefined, {}, { example: () => h(SlowExample, { delay: 1000 }) })
-    expect(wrapper.find('.demo-stage__loading').exists()).toBe(true)
-    expect(loading(wrapper)).toBe('')
-
-    await vi.advanceTimersByTimeAsync(199)
-    expect(loading(wrapper)).toBe('')
-    await vi.advanceTimersByTimeAsync(1)
-    expect(loading(wrapper)).toBe('Loading example')
     expect(wrapper.find('.slow-example').exists()).toBe(false)
+    expect(said(wrapper)).toBe(1)
+    // nothing in the panel is kept from a screen reader
+    expect(wrapper.find('.demo-stage [aria-hidden="true"]').exists()).toBe(false)
 
-    await vi.advanceTimersByTimeAsync(800)
-    await flushPromises()
-    expect(wrapper.find('.demo-stage__loading').exists()).toBe(false)
-    expect(wrapper.get('.slow-example').text()).toBe('The slow example has started.')
-  })
-
-  it('says nothing for an example that starts within 200 ms', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-    const wrapper = await mount(undefined, {}, { example: () => h(SlowExample, { delay: 150 }) })
-    await vi.advanceTimersByTimeAsync(150)
-    await flushPromises()
-    expect(wrapper.find('.demo-stage__loading').exists()).toBe(false)
-    expect(wrapper.find('.slow-example').exists()).toBe(true)
     await vi.advanceTimersByTimeAsync(1000)
-    expect(wrapper.text()).not.toContain('Loading example')
+    await flushPromises()
+    expect(wrapper.get('.slow-example').text()).toBe('The slow example has started.')
+    expect(said(wrapper)).toBe(0)
   })
 
   it('loads again after Reset', async () => {
@@ -528,21 +517,18 @@ describe('the example loading', () => {
     await vi.advanceTimersByTimeAsync(300)
     await flushPromises()
     expect(wrapper.find('.slow-example').exists()).toBe(true)
+    expect(said(wrapper)).toBe(0)
 
     await resetIn(wrapper)!.trigger('click')
     expect(wrapper.find('.slow-example').exists()).toBe(false)
-    await vi.advanceTimersByTimeAsync(200)
-    expect(loading(wrapper)).toBe('Loading example')
-    await vi.advanceTimersByTimeAsync(100)
+    expect(said(wrapper)).toBe(1)
+    await vi.advanceTimersByTimeAsync(300)
     await flushPromises()
     expect(wrapper.find('.slow-example').exists()).toBe(true)
+    expect(said(wrapper)).toBe(0)
   })
 
-  /** Whether the stage has "Loading example" in it, which the stylesheet shows after the delay. */
-  const waiting = (wrapper: VueWrapper) =>
-    wrapper.get('.demo-stage').text().includes('Loading example')
-
-  it('says it is loading while the example has rendered nothing yet, until it has', async () => {
+  it('says it is loading while a client-only example has rendered nothing, until it renders', async () => {
     // an example that renders nothing at first, as a client-only one does while its file loads
     const loaded = ref(false)
     const Late = defineComponent(
@@ -550,20 +536,46 @@ describe('the example loading', () => {
     )
     const wrapper = await mountWith(Late)
     await flushPromises()
-    expect(waiting(wrapper)).toBe(true)
+    expect(said(wrapper)).toBe(1)
 
     loaded.value = true
     await flushPromises()
     expect(wrapper.get('.late').text()).toBe('The example')
-    expect(waiting(wrapper)).toBe(false)
+    expect(said(wrapper)).toBe(0)
   })
 
-  it('never says an example of one empty element, such as an input, is loading', async () => {
-    const Field = defineComponent(() => () => h('input', { 'aria-label': 'Name' }))
-    const wrapper = await mountWith(Field, { layout: 'center' })
+  it('never says it again once the example has rendered, though it hides what it showed', async () => {
+    // a message that shows, then hides itself, as a "Saved" note does
+    const visible = ref(true)
+    const Note = defineComponent(
+      () => () => (visible.value ? h('p', { class: 'note' }, 'Saved') : null),
+    )
+    const wrapper = await mountWith(Note)
     await flushPromises()
-    expect(wrapper.find('.demo-stage input').exists()).toBe(true)
-    expect(waiting(wrapper)).toBe(false)
+    expect(wrapper.get('.note').text()).toBe('Saved')
+
+    visible.value = false
+    await flushPromises()
+    expect(wrapper.find('.note').exists()).toBe(false)
+    expect(said(wrapper)).toBe(0)
+  })
+
+  /** Mounts an example whose root is the element given, with nothing in it. */
+  const mountRoot = async (tag: string, layout = 'top') => {
+    const Root = defineComponent(() => () => h(tag))
+    const wrapper = await mountWith(Root, { layout })
+    await flushPromises()
+    return wrapper
+  }
+
+  it('waits on the lone empty span or div a client-only example stands in with', async () => {
+    for (const tag of ['span', 'div']) expect(said(await mountRoot(tag))).toBe(1)
+  })
+
+  it('counts any other element as rendered, an input in the middle of the panel too', async () => {
+    const tags = ['input', 'img', 'svg', 'canvas', 'video', 'iframe', 'textarea', 'select', 'p']
+    for (const tag of tags) expect(said(await mountRoot(tag)), tag).toBe(0)
+    expect(said(await mountRoot('input', 'center'))).toBe(0)
   })
 })
 

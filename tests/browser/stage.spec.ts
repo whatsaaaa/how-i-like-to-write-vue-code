@@ -99,7 +99,10 @@ const switchTheme = (page: Page, preference: string) =>
 
 /** The times of the frames, as the probe of watchLoading() saw them. */
 interface Seen {
-  /** The first frame the example's panel had nothing rendered in it. */
+  /**
+   * The first frame the example's panel showed nothing of the example: it was not in the page
+   * yet, or it was there with nothing rendered, no element and no words.
+   */
   empty?: number
   /** The first frame "Loading example" showed. */
   shown?: number
@@ -107,16 +110,17 @@ interface Seen {
 
 /**
  * Watches every frame of the page from its very start, before the app runs, for when the
- * example's panel first has nothing rendered in it, no element and no words, and when "Loading
- * example" first shows.
+ * example's panel first shows nothing of the example, and when "Loading example" first shows.
  */
 const watchLoading = (page: Page) =>
   page.addInitScript(() => {
     const seen: Seen = {}
     Object.assign(window, { seen })
     const look = (time: number) => {
-      const example = document.querySelector('.demo-stage__example')
-      if (example && !example.childElementCount && !example.textContent?.trim()) seen.empty ??= time
+      const panel = document.querySelector('.demo-stage')
+      const example = panel?.querySelector(':scope > .demo-stage__example')
+      if (panel && (!example || (!example.childElementCount && !example.textContent?.trim())))
+        seen.empty ??= time
       const words = [...document.querySelectorAll('.demo-stage *')].find(
         (element) => element.textContent === 'Loading example',
       )
@@ -128,6 +132,23 @@ const watchLoading = (page: Page) =>
 
 /** What the probe of watchLoading() has seen so far. */
 const seen = (page: Page) => page.evaluate(() => (window as Window & { seen?: Seen }).seen!)
+
+/** Has the probe of watchLoading() forget what it has seen, to watch what comes next. */
+const forget = (page: Page) =>
+  page.evaluate(() => {
+    const { seen } = window as Window & { seen?: Seen }
+    delete seen!.empty
+    delete seen!.shown
+  })
+
+/**
+ * Checks that "Loading example" showed only once the example had been loading for 200 ms, to
+ * within the millisecond the browser rounds the time of a frame to.
+ */
+async function expectLoadingDelayed(page: Page) {
+  const { empty, shown } = await seen(page)
+  expect(shown! - empty!).toBeGreaterThanOrEqual(LOADING_DELAY - 1)
+}
 
 /** An element's box on the page, from the top of the document. */
 const pageBox = (locator: Locator) =>
@@ -292,13 +313,16 @@ test.describe('phone, the example stopped', () => {
 test.describe('the example loading', () => {
   test.use({ viewport: desktop.viewport, colorScheme: 'dark' })
 
-  test('says it is loading in the middle of the panel, until the example has started', async ({
+  test('says it is loading in the middle of the panel, from 200 ms until the example has started', async ({
     page,
   }) => {
+    await watchLoading(page)
     await open(page, SLOW, 'dark')
     const { reset, loading, stage } = parts(page)
     const started = stage.locator('.slow-example')
     await expect(started).toBeVisible()
+    await waitForApp(page)
+    await forget(page)
 
     await reset.click()
     await expect(started).toHaveCount(0)
@@ -309,9 +333,12 @@ test.describe('the example loading', () => {
     ]
     expect(Math.abs(words!.x + words!.width / 2 - (panel!.x + panel!.width / 2))).toBeLessThan(1)
     expect(Math.abs(words!.y + words!.height / 2 - (panel!.y + panel!.height / 2))).toBeLessThan(1)
+    // a screen reader reads it too
+    await expect(stage.locator('.demo-stage')).toMatchAriaSnapshot('- paragraph: Loading example')
 
     await expect(started).toBeVisible()
     await expect(loading).toHaveCount(0)
+    await expectLoadingDelayed(page)
   })
 
   test('says a client-only example is loading until the app has taken the page over', async ({
@@ -329,7 +356,7 @@ test.describe('the example loading', () => {
     await expect(loading).toHaveCount(0)
   })
 
-  test('says a client-only example reached from another page is loading, from 200 ms until it has loaded', async ({
+  test('says a client-only example reached from another page is loading, from 200 ms until it has loaded, and again after Reset', async ({
     page,
   }) => {
     // the example's own file arrives late
@@ -342,7 +369,7 @@ test.describe('the example loading', () => {
     await watchLoading(page)
     await open(page, DEMO, 'dark')
     await navigate(page, LATE)
-    const { loading, stage } = parts(page)
+    const { loading, stage, reset } = parts(page)
     const late = stage.getByText('The late example has loaded.')
 
     await expect(loading).toBeVisible()
@@ -353,13 +380,20 @@ test.describe('the example loading', () => {
     ]
     expect(Math.abs(words!.x + words!.width / 2 - (panel!.x + panel!.width / 2))).toBeLessThan(1)
     expect(Math.abs(words!.y + words!.height / 2 - (panel!.y + panel!.height / 2))).toBeLessThan(1)
+    await expect(stage.locator('.demo-stage')).toMatchAriaSnapshot('- paragraph: Loading example')
 
     await expect(late).toBeVisible()
     await expect(loading).toHaveCount(0)
-    // nothing showed while the panel had had nothing in it for less than the delay, to within the
-    // millisecond the browser rounds a frame's time to
-    const { empty, shown } = await seen(page)
-    expect(shown! - empty!).toBeGreaterThanOrEqual(LOADING_DELAY - 1)
+    await expectLoadingDelayed(page)
+
+    // its file is in already, and it takes its time to start again
+    await forget(page)
+    await reset.click()
+    await expect(late).toHaveCount(0)
+    await expect(loading).toBeVisible()
+    await expect(late).toBeVisible()
+    await expect(loading).toHaveCount(0)
+    await expectLoadingDelayed(page)
   })
 
   test('never says an example whose root is an input is loading, before or after the app takes over', async ({
