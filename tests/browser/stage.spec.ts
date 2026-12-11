@@ -1,11 +1,11 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
-import { COLOR_MODE_STORAGE_KEY } from '../../shared/utils/color-mode.ts'
+import { expect, test, type Frame, type Locator, type Page } from '@playwright/test'
+import { colorModeMessage } from '../../shared/utils/color-mode.ts'
 import { THEMES, VIEWPORTS, measureOverflow, open } from './pages.ts'
 
 /*
  * The stage of the running example: Reset, the example that stops, the example that loads, how
- * the example sits in its panel, and a whole page in a frame. The pages under /fixtures/ are the browser tests' own, from the layer in
- * tests/fixtures/stage that their build adds.
+ * the example sits in its panel, and a whole page in a frame. The pages under /fixtures/ are the
+ * browser tests' own, from the layer in tests/fixtures/stage that their build adds.
  */
 
 const DEMO = '/demos/search-as-you-type'
@@ -73,8 +73,8 @@ interface App {
 /** The element the app is mounted on, which holds the app once it runs. */
 type Root = Element & { __vue_app__?: App }
 
-/** Waits for the app to have taken the page over. */
-const waitForApp = (page: Page) =>
+/** Waits for the app to have taken the page over, a page of a tab or the page in a frame. */
+const waitForApp = (page: Page | Frame) =>
   page.waitForFunction(
     () =>
       (document.querySelector('#__nuxt') as Root | null)?.__vue_app__?.config.globalProperties.$nuxt
@@ -96,6 +96,46 @@ const switchTheme = (page: Page, preference: string) =>
     const app = (document.querySelector('#__nuxt') as Root).__vue_app__!
     app.config.globalProperties.$colorMode.preference = to
   }, preference)
+
+/** The theme the reader chose, as the color mode of the app in a page holds it. */
+const preferenceIn = (page: Page | Frame) =>
+  page.evaluate(
+    () =>
+      (document.querySelector('#__nuxt') as Root).__vue_app__!.config.globalProperties.$colorMode
+        .preference,
+  )
+
+/** The page in the frame the locator finds. */
+const pageIn = async (frame: Locator) => (await (await frame.elementHandle())!.contentFrame())!
+
+/** What a test sends a page last, to know the page has been given all that came before it. */
+const LAST = 'last'
+
+/**
+ * Has a page wait for the message LAST, and gives what waits for it. A window is given what one
+ * window sends it in the order it was sent.
+ */
+async function waitForLast(page: Page | Frame) {
+  await page.evaluate((last) => {
+    const given = new Promise<void>((resolve) =>
+      addEventListener('message', ({ data }) => {
+        if (data === last) resolve()
+      }),
+    )
+    Object.assign(window, { given })
+  }, LAST)
+  return () => page.evaluate(() => (window as Window & { given?: Promise<void> }).given)
+}
+
+/** Sends the page in the page's one frame what is given, in that order, from this site. */
+const sendToFrame = (page: Page, messages: unknown[], origin?: string) =>
+  page.evaluate(
+    ({ messages, origin }) => {
+      const frame = document.querySelector('iframe')!.contentWindow!
+      for (const message of messages) frame.postMessage(message, origin ?? location.origin)
+    },
+    { messages, origin },
+  )
 
 /** The times of the frames, as the probe of watchLoading() saw them. */
 interface Seen {
@@ -514,31 +554,96 @@ test.describe('a whole page in a frame', () => {
     await expect(framed.getByRole('searchbox')).toHaveValue('ma')
   })
 
-  test('leaves a page of the site in another tab in its own theme', async ({ page, context }) => {
-    const other = await context.newPage()
-    for (const tab of [page, other]) {
-      await open(tab, DEMO, 'dark')
-      await waitForApp(tab)
-    }
-    // the other tab's theme as the browser tells it of the switch, after the app has heard of it
-    await other.evaluate((key) => {
-      const app = (document.querySelector('#__nuxt') as Root).__vue_app__!
-      const told = new Promise<string>((resolve) =>
-        addEventListener('storage', (event) => {
-          if (event.key === key) resolve(app.config.globalProperties.$colorMode.preference)
+  test('keeps the theme of the page around it when another tab of the site switches', async ({
+    page,
+    context,
+  }) => {
+    await open(page, WHOLE_PAGE, 'dark')
+    const { frame, reset, status } = parts(page)
+    const framed = frame.contentFrame()
+    await expect(framed.locator('html')).toHaveClass('dark')
+    const inFrame = await pageIn(frame)
+    for (const target of [page, inFrame]) await waitForApp(target)
+    const before = { page: await preferenceIn(page), frame: await preferenceIn(inFrame) }
+    // the browser tells the page in the frame of the other tab's choice: once it has, it is heard
+    await inFrame.evaluate(() => {
+      const told = new Promise<void>((resolve) =>
+        addEventListener('storage', ({ newValue }) => {
+          if (newValue === 'light') resolve()
         }),
       )
-      Object.assign(window, { told, before: app.config.globalProperties.$colorMode.preference })
-    }, COLOR_MODE_STORAGE_KEY)
-
-    await switchTheme(page, 'light')
-    await expect(page.locator('html')).toHaveClass('light')
-    const { told, before } = await other.evaluate(async () => {
-      const tab = window as Window & { told?: Promise<string>; before?: string }
-      return { told: await tab.told, before: tab.before }
+      Object.assign(window, { told })
     })
-    expect(told).toBe(before)
-    await expect(other.locator('html')).toHaveClass('dark')
+
+    const other = await context.newPage()
+    await open(other, DEMO, 'dark')
+    await waitForApp(other)
+    await switchTheme(other, 'light')
+    await expect(other.locator('html')).toHaveClass('light')
+    await inFrame.evaluate(() => (window as Window & { told?: Promise<void> }).told)
+    expect({ page: await preferenceIn(page), frame: await preferenceIn(inFrame) }).toEqual(before)
+    await expect(page.locator('html')).toHaveClass('dark')
+    await expect(framed.locator('html')).toHaveClass('dark')
+
+    // loaded again, it finds the other tab's choice remembered, and takes the page's
+    await reset.click()
+    await expect(status).toHaveText('Example reset')
+    await expect(framed.locator('html')).toHaveClass('dark')
+    expect(await preferenceIn(await pageIn(frame))).toBe(before.page)
+  })
+
+  test('takes a theme only from the page around it, in the shape it sends', async ({ page }) => {
+    await open(page, WHOLE_PAGE, 'dark')
+    const { frame } = parts(page)
+    const framed = frame.contentFrame()
+    const inFrame = await pageIn(frame)
+    for (const target of [page, inFrame]) await waitForApp(target)
+    const before = await preferenceIn(inFrame)
+    const light = colorModeMessage('light')
+
+    // from the page in the frame itself
+    let given = await waitForLast(inFrame)
+    await inFrame.evaluate(
+      ({ light, last }) => {
+        postMessage(light, location.origin)
+        postMessage(last, location.origin)
+      },
+      { light, last: LAST },
+    )
+    await given()
+    expect(await preferenceIn(inFrame)).toBe(before)
+
+    // from the page around it, in other shapes
+    given = await waitForLast(inFrame)
+    await sendToFrame(page, [
+      'light',
+      { ...light, type: 'theme' },
+      { ...light, preference: 1 },
+      LAST,
+    ])
+    await given()
+    expect(await preferenceIn(inFrame)).toBe(before)
+    await expect(framed.locator('html')).toHaveClass('dark')
+
+    // and from the page around it, as it sends it
+    await sendToFrame(page, [light])
+    await expect(framed.locator('html')).toHaveClass('light')
+  })
+
+  test('takes no theme from a page of another site around it', async ({ page, baseURL }) => {
+    // a page of no site, with the page in a frame
+    await page.setContent(`<iframe src="${baseURL}${FRAMED}"></iframe>`)
+    expect(await page.evaluate(() => location.origin)).not.toBe(new URL(baseURL!).origin)
+    await expect(page.frameLocator('iframe').getByRole('searchbox')).toBeVisible()
+    const inFrame = await pageIn(page.locator('iframe'))
+    await waitForApp(inFrame)
+    const before = await preferenceIn(inFrame)
+
+    const given = await waitForLast(inFrame)
+    await sendToFrame(page, [colorModeMessage('light'), LAST], '*')
+    await given()
+    expect(await preferenceIn(inFrame)).toBe(before)
+    await expect(page.frameLocator('iframe').locator('html')).toHaveClass('dark')
   })
 })
 

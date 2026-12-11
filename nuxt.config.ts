@@ -1,6 +1,5 @@
 import { theme } from '@whatsaaaa/ui-vue'
 import { colorModeInitScript } from '@whatsaaaa/ui-vue/color-mode'
-import { COLOR_MODE_STORAGE_KEY } from './shared/utils/color-mode'
 
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
@@ -9,7 +8,6 @@ export default defineNuxtConfig({
   devtools: { enabled: true },
   css: ['~/assets/css/main.css'],
   ui: { theme, fonts: false }, // the design system brings its fonts
-  colorMode: { storageKey: COLOR_MODE_STORAGE_KEY },
   app: {
     head: {
       htmlAttrs: { lang: 'en' },

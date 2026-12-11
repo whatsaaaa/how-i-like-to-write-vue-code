@@ -18,6 +18,7 @@ export type DemoLayout = 'top' | 'center' | 'fill'
  * - reset() starts the example again from nothing.
  *
  * With `frame` it shows a whole page, the route at that address, in a frame that fills the panel.
+ * The page in it takes the theme of the page around it, and follows it.
  */
 withDefaults(
   defineProps<{
@@ -93,6 +94,31 @@ watch(example, (element, _, onCleanup) => {
   onCleanup(() => observer.disconnect())
 })
 
+/*
+ * The page in the frame takes the theme the reader chose here, and follows it: the stage sends it
+ * once it is in the page, again whenever it changes, and whenever the page in the frame asks, as
+ * it does once it starts listening.
+ */
+const colorMode = useColorMode()
+const framedPage = useTemplateRef('framedPage')
+
+function sendColorMode() {
+  framedPage.value?.contentWindow?.postMessage(
+    colorModeMessage(colorMode.preference),
+    location.origin,
+  )
+}
+
+watch([framedPage, () => colorMode.preference], sendColorMode)
+
+function answer({ source, origin, data }: MessageEvent) {
+  const asked = data === COLOR_MODE_ASK && origin === location.origin
+  if (asked && source === framedPage.value?.contentWindow) sendColorMode()
+}
+
+onMounted(() => window.addEventListener('message', answer))
+onBeforeUnmount(() => window.removeEventListener('message', answer))
+
 /** Starts the example again from nothing, or loads the page in the frame again. */
 function reset() {
   stopped.value = undefined
@@ -105,7 +131,14 @@ defineExpose({ reset })
 
 <template>
   <div class="demo-stage" :data-layout="frame ? 'fill' : layout">
-    <iframe v-if="frame" :key="run" class="demo-stage__frame" :src="frame" :title="title" />
+    <iframe
+      v-if="frame"
+      ref="framedPage"
+      :key="run"
+      class="demo-stage__frame"
+      :src="frame"
+      :title="title"
+    />
 
     <div v-else-if="stopped" class="demo-stage__stopped">
       <aside class="ws-callout ws-callout--danger" role="alert">
