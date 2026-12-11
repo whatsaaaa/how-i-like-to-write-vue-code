@@ -17,6 +17,10 @@ export default defineNuxtConfig({
     },
   },
   typescript: {
+    tsConfig: {
+      // The pages of the browser tests, which only their build has: tests/fixtures/stage
+      include: ['../tests/fixtures/stage/app/**/*'],
+    },
     nodeTsConfig: {
       include: [
         // Type-checks the root configs too, as the template's tsconfig does

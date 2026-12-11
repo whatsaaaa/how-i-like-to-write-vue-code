@@ -1,8 +1,10 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime'
-import { flushPromises } from '@vue/test-utils'
+import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { h } from 'vue'
+import { defineComponent, h, ref, type Component } from 'vue'
 import DemoShowcase from '~/components/demo/Showcase.vue'
+import BreakingExample from '../fixtures/stage/app/examples/BreakingExample.vue'
+import SlowExample from '../fixtures/stage/app/examples/SlowExample.vue'
 
 /** A file as a `?source` import gives it. */
 const source = (path: string, code = `// ${path}\n`): DemoSource => {
@@ -49,6 +51,8 @@ async function mount(
     props: { ...props, ...overrides },
     slots: given,
     route,
+    // in the page, where the focus can be
+    attachTo: document.body,
   })
   mounted.push(wrapper)
   return wrapper
@@ -62,6 +66,7 @@ afterEach(() => {
   for (const wrapper of mounted.splice(0)) wrapper.unmount()
   vi.useRealTimers()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
 describe('DemoShowcase', () => {
@@ -333,5 +338,283 @@ describe('Copy', () => {
     expect(shown().text()).toBe('Copy')
     await vi.advanceTimersByTimeAsync(2000)
     expect(shown().text()).toBe('Copy')
+  })
+})
+
+/** An example that counts the presses of its button: it has a state that a new start loses. */
+const Counter = defineComponent(() => {
+  const count = ref(0)
+  return () => h('button', { class: 'counter', onClick: () => (count.value += 1) }, count.value)
+})
+
+/** Mounts the element with the example given, in the page, where the focus can be. */
+const mountWith = (example: Component, overrides: Record<string, unknown> = {}) =>
+  mount(undefined, overrides, { ...slots, example: () => h(example) })
+
+/** The bar's Reset. */
+const resetIn = (wrapper: VueWrapper) =>
+  wrapper
+    .get('.demo-showcase__bar')
+    .findAll('button')
+    .find((button) => button.text() === 'Reset')
+
+describe('Reset', () => {
+  it('stands at the end of the bar while the example shows, and not while the code does', async () => {
+    const wrapper = await mount()
+    const bar = wrapper.get('.demo-showcase__stage > .demo-showcase__bar')
+    expect(bar.findAll('button').map((button) => button.text())).toEqual([
+      'Preview',
+      'Code',
+      'Reset',
+    ])
+    await bar.findAll('button')[1]!.trigger('click')
+    expect(bar.findAll('button').map((button) => button.text())).toEqual(['Preview', 'Code'])
+  })
+
+  it('starts the example again from nothing, says so, and keeps the focus', async () => {
+    const wrapper = await mountWith(Counter)
+    await wrapper.get('.counter').trigger('click')
+    await wrapper.get('.counter').trigger('click')
+    expect(wrapper.get('.counter').text()).toBe('2')
+
+    const reset = resetIn(wrapper)!
+    const button: HTMLElement = reset.element
+    button.focus()
+    await reset.trigger('click')
+    await flushPromises()
+    expect(wrapper.get('.counter').text()).toBe('0')
+    expect(wrapper.get('[role="status"]').text()).toBe('Example reset')
+    expect(document.activeElement).toBe(resetIn(wrapper)!.element)
+  })
+
+  it('is what reset() does', async () => {
+    const wrapper = await mountWith(Counter)
+    await wrapper.get('.counter').trigger('click')
+    expect(wrapper.get('.counter').text()).toBe('1')
+    const { reset } = wrapper.vm as unknown as { reset: () => void }
+    reset()
+    await flushPromises()
+    expect(wrapper.get('.counter').text()).toBe('0')
+    expect(wrapper.get('[role="status"]').text()).toBe('Example reset')
+  })
+})
+
+describe('the example stopped', () => {
+  /**
+   * Mounts an example that throws, and records what reaches the app's own error handling, and
+   * what the console is given.
+   */
+  async function mountBreaking(example: Component = BreakingExample) {
+    const reached = vi.fn()
+    const unhook = useNuxtApp().hook('vue:error', reached)
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const wrapper = await mountWith(example)
+    return { wrapper, reached, logged, unhook }
+  }
+
+  it('shows that it stopped, and why, in place of the example', async () => {
+    const { wrapper, reached, unhook } = await mountBreaking()
+    await wrapper.get('.demo-stage button').trigger('click')
+    const callout = wrapper.get('.demo-stage [role="alert"]')
+    expect(callout.classes()).toEqual(expect.arrayContaining(['ws-callout', 'ws-callout--danger']))
+    expect(callout.get('.ws-callout__title').text()).toBe('The example stopped')
+    expect(callout.get('code').text()).toBe('TypeError: The example broke on purpose')
+    expect(callout.get('button').text()).toBe('Reset example')
+    expect(wrapper.find('.demo-stage__example').exists()).toBe(false)
+    // the error goes no further than the element
+    expect(reached).not.toHaveBeenCalled()
+    unhook()
+  })
+
+  it('gives the console the error itself, with its stack, for the developer', async () => {
+    const { wrapper, logged, unhook } = await mountBreaking()
+    expect(logged).not.toHaveBeenCalled()
+    await wrapper.get('.demo-stage button').trigger('click')
+    // what the example threw: the error, not its message, as the stack is in the error
+    expect(logged).toHaveBeenCalledOnce()
+    const [error] = logged.mock.calls[0]!
+    expect(error).toBeInstanceOf(TypeError)
+    expect((error as TypeError).message).toBe('The example broke on purpose')
+    expect((error as TypeError).stack).toContain('BreakingExample')
+    unhook()
+  })
+
+  it('stops an example that throws as it starts', async () => {
+    const Throwing = defineComponent(() => {
+      throw new RangeError('No room to start')
+    })
+    const { wrapper, reached, unhook } = await mountBreaking(Throwing)
+    expect(wrapper.get('[role="alert"] code').text()).toBe('RangeError: No room to start')
+    expect(reached).not.toHaveBeenCalled()
+    unhook()
+  })
+
+  it('starts again with Reset example, says so, and gives the focus to Reset', async () => {
+    const { wrapper, unhook } = await mountBreaking()
+    await wrapper.get('.demo-stage button').trigger('click')
+    await wrapper.get('[role="alert"] button').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(wrapper.get('.demo-stage button').text()).toBe('Break the example')
+    expect(wrapper.get('[role="status"]').text()).toBe('Example reset')
+    expect(document.activeElement).toBe(resetIn(wrapper)!.element)
+    unhook()
+  })
+
+  it('starts again with the bar’s Reset too', async () => {
+    const { wrapper, unhook } = await mountBreaking()
+    await wrapper.get('.demo-stage button').trigger('click')
+    await resetIn(wrapper)!.trigger('click')
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(wrapper.get('.demo-stage button').text()).toBe('Break the example')
+    unhook()
+  })
+
+  it('leaves the code and the text usable', async () => {
+    const { wrapper, unhook } = await mountBreaking()
+    await wrapper.get('.demo-stage button').trigger('click')
+    const [preview, code] = wrapper.get('[role="group"]').findAll('button')
+    await code!.trigger('click')
+    expect(wrapper.get('.demo-code').attributes('hidden')).toBeUndefined()
+    await wrapper.findAll('[role="tab"]')[2]!.trigger('click')
+    expect(wrapper.get('.demo-code__path').text()).toBe('app/demos/user-search/user.ts')
+    expect(wrapper.get('[role="region"][aria-label="Explanation"] h1').text()).toBe(
+      'Search as you type',
+    )
+
+    // and the example is still stopped when it shows again
+    await preview!.trigger('click')
+    expect(wrapper.get('[role="alert"] .ws-callout__title').text()).toBe('The example stopped')
+    unhook()
+  })
+})
+
+describe('the example loading', () => {
+  /*
+   * How many times the stage has "Loading example" in it. The stylesheet shows it once the example
+   * has been loading for 200 ms, which the browser tests measure.
+   */
+  const said = (wrapper: VueWrapper) =>
+    wrapper.get('.demo-stage').text().split('Loading example').length - 1
+
+  it('says it is loading, once and to everyone, while an async example starts', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const wrapper = await mount(undefined, {}, { example: () => h(SlowExample, { delay: 1000 }) })
+    expect(wrapper.find('.slow-example').exists()).toBe(false)
+    expect(said(wrapper)).toBe(1)
+    // nothing in the panel is kept from a screen reader
+    expect(wrapper.find('.demo-stage [aria-hidden="true"]').exists()).toBe(false)
+
+    await vi.advanceTimersByTimeAsync(1000)
+    await flushPromises()
+    expect(wrapper.get('.slow-example').text()).toBe('The slow example has started.')
+    expect(said(wrapper)).toBe(0)
+  })
+
+  it('loads again after Reset', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const wrapper = await mount(undefined, {}, { example: () => h(SlowExample, { delay: 300 }) })
+    await vi.advanceTimersByTimeAsync(300)
+    await flushPromises()
+    expect(wrapper.find('.slow-example').exists()).toBe(true)
+    expect(said(wrapper)).toBe(0)
+
+    await resetIn(wrapper)!.trigger('click')
+    expect(wrapper.find('.slow-example').exists()).toBe(false)
+    expect(said(wrapper)).toBe(1)
+    await vi.advanceTimersByTimeAsync(300)
+    await flushPromises()
+    expect(wrapper.find('.slow-example').exists()).toBe(true)
+    expect(said(wrapper)).toBe(0)
+  })
+
+  it('says it is loading while a client-only example has rendered nothing, until it renders', async () => {
+    // an example that renders nothing at first, as a client-only one does while its file loads
+    const loaded = ref(false)
+    const Late = defineComponent(
+      () => () => (loaded.value ? h('p', { class: 'late' }, 'The example') : null),
+    )
+    const wrapper = await mountWith(Late)
+    await flushPromises()
+    expect(said(wrapper)).toBe(1)
+
+    loaded.value = true
+    await flushPromises()
+    expect(wrapper.get('.late').text()).toBe('The example')
+    expect(said(wrapper)).toBe(0)
+  })
+
+  it('never says it again once the example has rendered, though it hides what it showed', async () => {
+    // a message that shows, then hides itself, as a "Saved" note does
+    const visible = ref(true)
+    const Note = defineComponent(
+      () => () => (visible.value ? h('p', { class: 'note' }, 'Saved') : null),
+    )
+    const wrapper = await mountWith(Note)
+    await flushPromises()
+    expect(wrapper.get('.note').text()).toBe('Saved')
+
+    visible.value = false
+    await flushPromises()
+    expect(wrapper.find('.note').exists()).toBe(false)
+    expect(said(wrapper)).toBe(0)
+  })
+
+  /** Mounts an example whose root is the element given, with nothing in it. */
+  const mountRoot = async (tag: string, layout = 'top') => {
+    const Root = defineComponent(() => () => h(tag))
+    const wrapper = await mountWith(Root, { layout })
+    await flushPromises()
+    return wrapper
+  }
+
+  it('waits on the lone empty span or div a client-only example stands in with', async () => {
+    for (const tag of ['span', 'div']) expect(said(await mountRoot(tag))).toBe(1)
+  })
+
+  it('counts any other element as rendered, an input in the middle of the panel too', async () => {
+    const tags = ['input', 'img', 'svg', 'canvas', 'video', 'iframe', 'textarea', 'select', 'p']
+    for (const tag of tags) expect(said(await mountRoot(tag)), tag).toBe(0)
+    expect(said(await mountRoot('input', 'center'))).toBe(0)
+  })
+})
+
+describe('a whole page in a frame', () => {
+  const mountFrame = () =>
+    mount(
+      undefined,
+      { kind: 'page', frame: '/sandbox/user-search', layout: 'center' },
+      { lead: slots.lead, default: slots.default },
+    )
+
+  it('shows the page in a frame that fills the panel, named by the title', async () => {
+    const wrapper = await mountFrame()
+    const frame = wrapper.get('.demo-stage iframe')
+    expect(frame.attributes('src')).toBe('/sandbox/user-search')
+    expect(frame.attributes('title')).toBe('Search as you type')
+    expect(wrapper.get('.demo-stage').attributes('data-layout')).toBe('fill')
+  })
+
+  it('has a link that opens the page alone, before Reset, while the page shows', async () => {
+    const wrapper = await mountFrame()
+    const bar = wrapper.get('.demo-showcase__stage > .demo-showcase__bar')
+    const open = bar.get('a')
+    expect(open.text()).toBe('Open')
+    expect(open.attributes('href')).toBe('/sandbox/user-search')
+    expect(bar.get('.demo-showcase__actions').text()).toBe('OpenReset')
+
+    await bar.findAll('button')[1]!.trigger('click')
+    expect(bar.find('a').exists()).toBe(false)
+  })
+
+  it('loads the page again with Reset, and says so', async () => {
+    const wrapper = await mountFrame()
+    const before = wrapper.get('.demo-stage iframe').element
+    await resetIn(wrapper)!.trigger('click')
+    await flushPromises()
+    const after = wrapper.get('.demo-stage iframe').element
+    expect(after).not.toBe(before)
+    expect(after.getAttribute('src')).toBe('/sandbox/user-search')
+    expect(wrapper.get('[role="status"]').text()).toBe('Example reset')
   })
 })

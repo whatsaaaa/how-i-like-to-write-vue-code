@@ -42,11 +42,9 @@ onBeforeUnmount(() => clearTimeout(timer))
 </script>
 
 <template>
-  <UButton
+  <DemoAction
     class="demo-copy-button"
     :label="label"
-    color="neutral"
-    variant="ghost"
     size="xs"
     :data-outcome="outcome"
     @click="copy"
@@ -54,21 +52,10 @@ onBeforeUnmount(() => clearTimeout(timer))
     <template v-if="outcome === 'copied'" #leading>
       <span class="demo-copy-button__tick" aria-hidden="true" />
     </template>
-  </UButton>
+  </DemoAction>
 </template>
 
 <style scoped>
-/* Its label ends on the gutter the code's right edge has: its box reaches into it. */
-.demo-copy-button {
-  flex: none;
-  margin-inline-end: calc(-1 * (var(--ws-space-10) + var(--ws-control-border-width-rest)));
-}
-
-/* the ring is drawn inside the button, so the edge of the half does not cut it off */
-.demo-copy-button:focus-visible {
-  outline-offset: calc(-1 * var(--ws-border-width-medium));
-}
-
 .demo-copy-button__tick {
   flex: none;
   width: var(--ws-size-icon);
