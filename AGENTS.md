@@ -31,3 +31,13 @@ Node.js and pnpm, at the version `packageManager` names in `package.json`. Run `
 ## This project
 
 What an agent should know about this project that the code does not say.
+
+### Writing a demo
+
+- A demo's files go in a folder of their own, `app/demos/<name>/`, and import each other with plain imports. Its page is `app/pages/demos/<page>.vue`.
+- The page is one `DemoShowcase`: the running example in `#example`, a paragraph in `#lead` and the explanation, as plain HTML, in the default slot. Its `sources` are the files the Code view shows, each from a `?source` import of the same path the page runs it from.
+- Server logic goes in a file under `server/` outside `server/api`, `server/routes`, `server/middleware` and `server/plugins`, such as `server/demos/<name>.ts`: Nuxt refuses an import of those four folders from the app. The route stays a thin handler that only calls it.
+- Code in the explanation is a `DemoSnippet`, never typed into the template: a whole file, or a region of it marked with `// #region <name>` and `// #endregion` comments (`<!-- #region <name> -->` in a template). A file shown only as a snippet, such as a version to avoid, goes in the demo's `snippets/` folder.
+- A note, a tip, a warning or a danger is a `DemoCallout`, with an optional `title`.
+- Two curly braces in running text start an interpolation: put them in `<code v-pre>`.
+- `tests/nuxt/demo-pages.test.ts` renders every page under `/demos/` and fails on an error, a warning of Vue or a region that does not exist.
