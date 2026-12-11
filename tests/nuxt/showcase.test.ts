@@ -42,7 +42,9 @@ const mounted: { unmount: () => void }[] = []
 async function mount(
   route = '/demos/search-as-you-type',
   overrides: Record<string, unknown> = {},
-  given: Partial<typeof slots> = slots,
+  given: Omit<Partial<typeof slots>, 'example'> & {
+    example?: (props: { scenario: string | undefined }) => unknown
+  } = slots,
 ) {
   await useRouter().replace(route)
   await flushPromises()
@@ -124,7 +126,7 @@ describe('the view switch', () => {
     const buttons = group.findAll('button')
     expect(buttons.map((button) => button.text())).toEqual(['Preview', 'Code'])
     expect(buttons.map((button) => button.attributes('aria-pressed'))).toEqual(['true', 'false'])
-    expect(wrapper.get('.demo-stage').attributes('hidden')).toBeUndefined()
+    expect(wrapper.get('.demo-showcase__preview').attributes('hidden')).toBeUndefined()
     expect(wrapper.get('.demo-code').attributes('hidden')).toBeDefined()
   })
 
@@ -136,11 +138,11 @@ describe('the view switch', () => {
     expect(preview!.attributes('aria-pressed')).toBe('false')
     expect(wrapper.get('.demo-code').attributes('hidden')).toBeUndefined()
     // the example is still there, so it keeps its state
-    expect(wrapper.get('.demo-stage').attributes('hidden')).toBeDefined()
+    expect(wrapper.get('.demo-showcase__preview').attributes('hidden')).toBeDefined()
     expect(wrapper.get('.demo-stage .example').text()).toBe('running')
 
     await preview!.trigger('click')
-    expect(wrapper.get('.demo-stage').attributes('hidden')).toBeUndefined()
+    expect(wrapper.get('.demo-showcase__preview').attributes('hidden')).toBeUndefined()
     expect(wrapper.get('.demo-code').attributes('hidden')).toBeDefined()
   })
 })
@@ -616,5 +618,234 @@ describe('a whole page in a frame', () => {
     expect(after).not.toBe(before)
     expect(after.getAttribute('src')).toBe('/sandbox/user-search')
     expect(wrapper.get('[role="status"]').text()).toBe('Example reset')
+  })
+})
+
+describe('the scenarios', () => {
+  const scenarios = [
+    { id: 'answers', label: 'Answers' },
+    { id: 'slow', label: 'Slow' },
+    { id: 'empty', label: 'Empty' },
+    { id: 'fails', label: 'Fails' },
+  ]
+
+  /** An example that shows the scenario it is handed, and counts the presses of its button. */
+  const ScenarioExample = defineComponent({
+    props: { scenario: { type: String, default: undefined } },
+    setup(props) {
+      const count = ref(0)
+      return () => [
+        h('p', { class: 'scenario' }, props.scenario ?? '(none)'),
+        h('button', { class: 'counter', onClick: () => (count.value += 1) }, count.value),
+      ]
+    },
+  })
+
+  const withScenario = {
+    ...slots,
+    example: ({ scenario }: { scenario: string | undefined }) => h(ScenarioExample, { scenario }),
+  }
+
+  /** The element with the scenarios given, and its example showing the scenario it is handed. */
+  const mountScenarios = (overrides: Record<string, unknown> = {}) =>
+    mount(undefined, { scenarios, ...overrides }, withScenario)
+
+  const group = (wrapper: VueWrapper) => wrapper.find('[role="group"][aria-labelledby]')
+  const pressed = (wrapper: VueWrapper) =>
+    group(wrapper)
+      .findAll('button')
+      .filter((button) => button.attributes('aria-pressed') === 'true')
+      .map((button) => button.text())
+  const choose = (wrapper: VueWrapper, label: string) =>
+    group(wrapper)
+      .findAll('button')
+      .find((button) => button.text() === label)!
+      .trigger('click')
+
+  /**
+   * The scenario the cookie carries with a request to the address, if any. A page sees the cookies
+   * that go with its own address, so this reads them with the page at that address for a moment.
+   */
+  function cookieFor(path: string) {
+    const here = location.pathname + location.search + location.hash
+    history.replaceState(history.state, '', path)
+    try {
+      return document.cookie
+        .split('; ')
+        .find((pair) => pair.startsWith(`${DEMO_SCENARIO_COOKIE}=`))
+        ?.slice(DEMO_SCENARIO_COOKIE.length + 1)
+    } finally {
+      history.replaceState(history.state, '', here)
+    }
+  }
+
+  /** The scenario the cookie carries to the demo's server, if any. */
+  const cookie = () => cookieFor('/api/demos/user-search')
+
+  /** A cookie left from before, as a demo on Fails leaves it. */
+  const leaveFails = () => {
+    document.cookie = `${DEMO_SCENARIO_COOKIE}=fails; Path=/api/demos/`
+  }
+
+  /** Tells the page that its tab went to the background, or came back. */
+  function setVisibility(state: DocumentVisibilityState) {
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state)
+    document.dispatchEvent(new Event('visibilitychange'))
+  }
+
+  afterEach(() => {
+    document.cookie = `${DEMO_SCENARIO_COOKIE}=; Path=/api/demos/; Expires=${new Date(0).toUTCString()}`
+  })
+
+  it('has no bar, hands the example no scenario and leaves the cookie alone without scenarios', async () => {
+    leaveFails()
+    const wrapper = await mount(undefined, {}, withScenario)
+    expect(wrapper.find('.demo-scenario-bar').exists()).toBe(false)
+    expect(group(wrapper).exists()).toBe(false)
+    expect(wrapper.get('.scenario').text()).toBe('(none)')
+    expect(cookie()).toBe('fails')
+  })
+
+  it('draws a group named Scenario at the foot of the example, with the first pressed', async () => {
+    const wrapper = await mountScenarios()
+    const bar = wrapper.get('.demo-showcase__preview > .demo-scenario-bar')
+    expect(bar.element.previousElementSibling?.classList).toContain('demo-stage')
+    const named = group(wrapper)
+    const label = wrapper.get(`#${named.attributes('aria-labelledby')}`)
+    expect(label.text()).toBe('Scenario')
+    expect(named.findAll('button').map((button) => button.text())).toEqual([
+      'Answers',
+      'Slow',
+      'Empty',
+      'Fails',
+    ])
+    expect(pressed(wrapper)).toEqual(['Answers'])
+    expect(wrapper.get('.scenario').text()).toBe('answers')
+  })
+
+  it('has no bar for an empty list of scenarios', async () => {
+    const wrapper = await mountScenarios({ scenarios: [] })
+    expect(wrapper.find('.demo-scenario-bar').exists()).toBe(false)
+    expect(wrapper.get('.scenario').text()).toBe('(none)')
+  })
+
+  it('hides the bar with the example while the code shows', async () => {
+    const wrapper = await mountScenarios()
+    const [, code] = wrapper.get('[role="group"][aria-label="View"]').findAll('button')
+    await code!.trigger('click')
+    expect(wrapper.get('.demo-scenario-bar').element.closest('[hidden]')).not.toBeNull()
+  })
+
+  it('hands the example the scenario chosen, and writes it in the cookie', async () => {
+    const wrapper = await mountScenarios()
+    expect(cookie()).toBe('answers')
+    await choose(wrapper, 'Slow')
+    expect(pressed(wrapper)).toEqual(['Slow'])
+    expect(wrapper.get('.scenario').text()).toBe('slow')
+    expect(cookie()).toBe('slow')
+    await choose(wrapper, 'Fails')
+    expect(wrapper.get('.scenario').text()).toBe('fails')
+    expect(cookie()).toBe('fails')
+  })
+
+  it('opens on the first scenario, whatever the cookie says from before', async () => {
+    leaveFails()
+    const wrapper = await mountScenarios()
+    expect(pressed(wrapper)).toEqual(['Answers'])
+    expect(cookie()).toBe('answers')
+  })
+
+  it('binds the scenario with v-model:scenario', async () => {
+    const wrapper = await mountScenarios({ scenario: 'empty' })
+    expect(pressed(wrapper)).toEqual(['Empty'])
+    expect(wrapper.get('.scenario').text()).toBe('empty')
+    expect(cookie()).toBe('empty')
+
+    await choose(wrapper, 'Fails')
+    expect(wrapper.emitted('update:scenario')).toEqual([['fails']])
+
+    await wrapper.setProps({ scenario: 'slow' })
+    expect(pressed(wrapper)).toEqual(['Slow'])
+    expect(wrapper.get('.scenario').text()).toBe('slow')
+    expect(cookie()).toBe('slow')
+  })
+
+  it('takes the first scenario for one it does not know', async () => {
+    const wrapper = await mountScenarios({ scenario: 'gone' })
+    expect(pressed(wrapper)).toEqual(['Answers'])
+    expect(wrapper.get('.scenario').text()).toBe('answers')
+  })
+
+  it('keeps the scenario through Reset, which starts the example again', async () => {
+    const wrapper = await mountScenarios()
+    await choose(wrapper, 'Empty')
+    await wrapper.get('.counter').trigger('click')
+    expect(wrapper.get('.counter').text()).toBe('1')
+
+    await resetIn(wrapper)!.trigger('click')
+    await flushPromises()
+    expect(wrapper.get('.counter').text()).toBe('0')
+    expect(pressed(wrapper)).toEqual(['Empty'])
+    expect(wrapper.get('.scenario').text()).toBe('empty')
+    expect(cookie()).toBe('empty')
+  })
+
+  it('sends the cookie with the demo routes’ requests only, never with a page’s', async () => {
+    const wrapper = await mountScenarios()
+    await choose(wrapper, 'Fails')
+    expect(cookieFor('/api/demos/user-search?q=ma')).toBe('fails')
+    expect(cookieFor('/demos/search-as-you-type')).toBeUndefined()
+    expect(cookieFor('/')).toBeUndefined()
+    expect(cookieFor('/api/users')).toBeUndefined()
+  })
+
+  it('takes the cookie away for good as the reader leaves for another page in the app', async () => {
+    const wrapper = await mountScenarios()
+    await choose(wrapper, 'Fails')
+    const router = useRouter()
+
+    // a heading of the text is still this page
+    await router.push('/demos/search-as-you-type#files')
+    expect(cookie()).toBe('fails')
+    // a navigation stopped on its way leaves the reader here
+    const stopAll = router.beforeEach(() => false)
+    await router.push('/')
+    stopAll()
+    expect(cookie()).toBe('fails')
+
+    // gone once the next page is on its way, while this demo is still in the page
+    await router.push('/')
+    expect(wrapper.exists()).toBe(true)
+    expect(cookie()).toBeUndefined()
+    await choose(wrapper, 'Slow')
+    setVisibility('hidden')
+    setVisibility('visible')
+    window.dispatchEvent(new Event('pageshow'))
+    expect(cookie()).toBeUndefined()
+  })
+
+  it('takes the cookie away with the demo, so another page is answered as usual', async () => {
+    const wrapper = await mountScenarios()
+    await choose(wrapper, 'Fails')
+    wrapper.unmount()
+    expect(cookie()).toBeUndefined()
+  })
+
+  it('takes the cookie away while the page is left or in the background, and back with it', async () => {
+    const wrapper = await mountScenarios()
+    await choose(wrapper, 'Slow')
+
+    window.dispatchEvent(new Event('pagehide'))
+    expect(cookie()).toBeUndefined()
+    window.dispatchEvent(new Event('pageshow'))
+    expect(cookie()).toBe('slow')
+
+    setVisibility('hidden')
+    expect(cookie()).toBeUndefined()
+    // a scenario chosen meanwhile waits for the page to show again
+    await choose(wrapper, 'Empty')
+    expect(cookie()).toBeUndefined()
+    setVisibility('visible')
+    expect(cookie()).toBe('empty')
   })
 })
