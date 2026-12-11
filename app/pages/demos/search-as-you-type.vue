@@ -30,14 +30,13 @@ useSeoMeta({
       everything it returns.
     </template>
 
-    <aside class="ws-callout">
-      <p class="ws-callout__title">A placeholder</p>
+    <DemoCallout title="A placeholder">
       <p>
         This example stands in for the real ones to come. It shows how a demo page reads: the
-        running example on one side, and its explanation, with headings, lists and tables, on the
-        other.
+        running example on one side, and its explanation, with headings, lists, snippets and
+        callouts, on the other.
       </p>
-    </aside>
+    </DemoCallout>
 
     <h2 id="what-the-example-does">What the example does</h2>
     <p>
@@ -60,7 +59,12 @@ useSeoMeta({
       Everything the search knows is in three refs: <code>term</code>, <code>users</code> and
       <code>status</code>. The component binds the field to <code>term</code> and reads the other
       two. A watcher on <code>term</code> is the only place that starts a request, so there is one
-      way in and nothing to keep in step.
+      way in and nothing to keep in step:
+    </p>
+    <DemoSnippet :source="useUserSearchTs" region="watch" />
+    <p>
+      The snippet is cut from the real file when the site is built, so it changes when the file
+      does.
     </p>
 
     <h2 id="one-request-at-a-time">One request at a time</h2>
@@ -70,6 +74,12 @@ useSeoMeta({
       answer on screen goes at the same keystroke, so the list never shows an answer under a term it
       was not for, and a request that was aborted does not count as failed.
     </p>
+    <DemoCallout kind="tip" title="Try it">
+      <p>
+        Open the network panel of your browser's tools and type <code>marko</code> quickly. One
+        request goes out, for the whole name, a quarter of a second after the last key.
+      </p>
+    </DemoCallout>
 
     <h2 id="four-states-one-status">Four states, one status</h2>
     <p>The component never guesses what to show. It reads <code>status</code> and the list:</p>

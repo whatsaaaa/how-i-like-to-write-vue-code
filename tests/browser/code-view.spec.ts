@@ -97,7 +97,7 @@ for (const { name, viewport, isMobile, hasTouch } of [desktop, phone]) {
       await expect(code).toHaveAttribute('aria-pressed', 'true')
       await expect(preview).toHaveAttribute('aria-pressed', 'false')
       await expect(panel).toBeVisible()
-      expect(query(page)).toBe('?view=code&file=useUserSearch.ts')
+      await expect.poll(() => query(page)).toBe('?view=code&file=useUserSearch.ts')
 
       // only the current tab is in the tab order
       await page.keyboard.press('Tab')
@@ -114,7 +114,7 @@ for (const { name, viewport, isMobile, hasTouch } of [desktop, phone]) {
         await expect(tab(file)).toBeFocused()
         await expect(tab(file)).toHaveAttribute('aria-selected', 'true')
         await expect(panel).toHaveAccessibleName(file)
-        expect(query(page)).toBe(`?view=code&file=${file}`)
+        await expect.poll(() => query(page)).toBe(`?view=code&file=${file}`)
       }
 
       await page.keyboard.press('Tab')
@@ -126,7 +126,7 @@ for (const { name, viewport, isMobile, hasTouch } of [desktop, phone]) {
       await page.keyboard.press('Enter')
       await expect(preview).toHaveAttribute('aria-pressed', 'true')
       await expect(panel).toBeHidden()
-      expect(query(page)).toBe('')
+      await expect.poll(() => query(page)).toBe('')
     })
   })
 }
@@ -156,9 +156,10 @@ test.describe('desktop, the example and its code', () => {
 
     await open(page, `${PATH}?view=code&file=gone.ts#files`, 'light')
     await expect(tab('useUserSearch.ts')).toHaveAttribute('aria-selected', 'true')
-    expect(new URL(page.url()).search + new URL(page.url()).hash).toBe(
-      '?view=code&file=useUserSearch.ts#files',
-    )
+    // the address is written once the element has read it, which may be after the tab shows
+    await expect
+      .poll(() => new URL(page.url()).search + new URL(page.url()).hash)
+      .toBe('?view=code&file=useUserSearch.ts#files')
   })
 
   test('the address is replaced, so Back leaves the page', async ({ page }) => {
@@ -168,7 +169,7 @@ test.describe('desktop, the example and its code', () => {
     const { code, tab } = parts(page)
     await code.click()
     await tab('user.ts').click()
-    expect(query(page)).toBe('?view=code&file=user.ts')
+    await expect.poll(() => query(page)).toBe('?view=code&file=user.ts')
     await page.goBack()
     await page.waitForURL((url) => url.pathname === '/')
   })

@@ -38,6 +38,7 @@ export function useUserSearch({ debounce = 250 }: UseUserSearchOptions = {}) {
     }
   }
 
+  // #region watch
   watch(
     () => term.value.trim(),
     (trimmed) => {
@@ -47,6 +48,7 @@ export function useUserSearch({ debounce = 250 }: UseUserSearchOptions = {}) {
       timer = setTimeout(() => search(trimmed), debounce)
     },
   )
+  // #endregion watch
 
   onScopeDispose(() => {
     clearTimeout(timer)
