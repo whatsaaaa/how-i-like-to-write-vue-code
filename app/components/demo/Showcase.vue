@@ -12,6 +12,10 @@ import type { DemoLayout } from './Stage.vue'
  * explanation, which scroll on their own under a bar that stays. Below 64rem it is one column: the
  * title, the example, then the text.
  *
+ * While the example shows, the end of its bar has Reset, which starts the example again from
+ * nothing, as reset() does. A demo of a whole page shows the page in a frame, with a link to open
+ * it alone before Reset.
+ *
  * On a wide screen it fills the height the page gives it; with none it grows and the page scrolls.
  */
 const props = withDefaults(
@@ -24,13 +28,18 @@ const props = withDefaults(
     /** The path in the bar of the text. By default the segments of the route. */
     path?: readonly string[]
     layout?: DemoLayout
+    /**
+     * For a whole page: the address of its route, shown in a frame that fills the panel, in place
+     * of the example.
+     */
+    frame?: string
   }>(),
-  { path: undefined, layout: 'top' },
+  { path: undefined, layout: 'top', frame: undefined },
 )
 
 defineSlots<{
-  /** The running example. */
-  example: () => unknown
+  /** The running example. A demo with a frame has none. */
+  example?: () => unknown
   /** The paragraph under the title. */
   lead?: () => unknown
   /** The explanation, as plain HTML: it is set in the design system's prose styles. */
@@ -56,6 +65,24 @@ async function say(message: string) {
   await nextTick()
   status.value = message
 }
+
+const stage = useTemplateRef('stage')
+const resetButton = useTemplateRef('resetButton')
+
+/** Starts the example again from nothing, or loads the page in the frame again. */
+function reset() {
+  stage.value?.reset()
+  void say('Example reset')
+}
+
+/** Reset from the stopped example, whose button goes with it: the focus goes to the bar's Reset. */
+function resetStopped() {
+  reset()
+  const button: HTMLElement | undefined = resetButton.value?.$el
+  button?.focus()
+}
+
+defineExpose({ reset })
 </script>
 
 <template>
@@ -63,9 +90,21 @@ async function say(message: string) {
     <section class="demo-showcase__stage" aria-label="Example and its code">
       <div class="demo-showcase__bar">
         <DemoViewSwitch v-model="view" />
+        <!-- Only the actions come and go, at the far end, so nothing else in the bar moves. -->
+        <div v-if="view === 'preview'" class="demo-showcase__actions">
+          <DemoAction v-if="frame" label="Open" :to="frame" />
+          <DemoAction ref="resetButton" label="Reset" @click="reset" />
+        </div>
       </div>
       <!-- The panel that does not show stays in the page: the example keeps its state. -->
-      <DemoStage :layout="layout" :hidden="view !== 'preview'">
+      <DemoStage
+        ref="stage"
+        :layout="layout"
+        :frame="frame"
+        :title="title"
+        :hidden="view !== 'preview'"
+        @reset="resetStopped"
+      >
         <slot name="example" />
       </DemoStage>
       <DemoCode v-model:file="file" :sources="sources" :hidden="view !== 'code'" @status="say" />
@@ -129,6 +168,12 @@ async function say(message: string) {
 }
 
 /* ---- the left half: the running example, or its code */
+
+.demo-showcase__actions {
+  display: flex;
+  align-items: center;
+  margin-inline-start: auto;
+}
 
 .demo-showcase__stage {
   display: grid;

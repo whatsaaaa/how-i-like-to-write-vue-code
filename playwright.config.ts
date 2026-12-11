@@ -1,13 +1,16 @@
 import { defineConfig, devices } from '@playwright/test'
 
 /**
- * Browser tests of the built app, which "pnpm test:browser" builds first. They measure the pages,
- * with no screenshots to compare, so they run the same on every system.
+ * Browser tests of the built app, which "pnpm test:browser" builds first, with the pages of the
+ * tests' own in tests/fixtures/stage. They measure the pages, with no screenshots to compare, so
+ * they run the same on every system.
  *
  * Every run serves it itself, on a port of its own, and never takes a server that is already
  * running for its own: that could be another copy of the project with another build.
- * BROWSER_TEST_URL names a server to test instead, such as one started by hand:
+ * BROWSER_TEST_URL names a server to test instead, such as one started by hand from the tests'
+ * build:
  *
+ *   pnpm test:browser:build
  *   pnpm preview
  *   BROWSER_TEST_URL=http://localhost:3000 pnpm test:browser:run
  */
