@@ -4,6 +4,7 @@ export type DemoKind = 'component' | 'page' | 'composable' | 'store' | 'request'
 </script>
 
 <script setup lang="ts">
+import type { DemoScenario } from './ScenarioBar.vue'
 import type { DemoLayout } from './Stage.vue'
 
 /**
@@ -15,6 +16,10 @@ import type { DemoLayout } from './Stage.vue'
  * While the example shows, the end of its bar has Reset, which starts the example again from
  * nothing, as reset() does. A demo of a whole page shows the page in a frame, with a link to open
  * it alone before Reset.
+ *
+ * A demo with `scenarios` has a bar at the foot of its example where the reader picks how the
+ * demo's server answers, as Slow or Fails, to call up each state of the example. The demo opens on
+ * the first, Reset keeps the one chosen, and the example is handed it as its slot's `scenario`.
  *
  * On a wide screen it fills the height the page gives it; with none it grows and the page scrolls.
  */
@@ -33,13 +38,21 @@ const props = withDefaults(
      * of the example.
      */
     frame?: string
+    /** The ways the demo's server can answer, the first chosen at the start. None: no bar. */
+    scenarios?: readonly DemoScenario[]
   }>(),
-  { path: undefined, layout: 'top', frame: undefined },
+  { path: undefined, layout: 'top', frame: undefined, scenarios: undefined },
 )
 
+/** The id of the scenario chosen. Unbound, or not one of `scenarios`, it is the first. */
+const chosen = defineModel<string>('scenario')
+
 defineSlots<{
-  /** The running example. A demo with a frame has none. */
-  example?: () => unknown
+  /**
+   * The running example. A demo with a frame has none. It is handed the id of the scenario chosen,
+   * or undefined in a demo with no scenarios.
+   */
+  example?: (props: { scenario: string | undefined }) => unknown
   /** The paragraph under the title. */
   lead?: () => unknown
   /** The explanation, as plain HTML: it is set in the design system's prose styles. */
@@ -52,6 +65,16 @@ const segments = computed(
 )
 
 const id = useId()
+
+const scenario = computed({
+  get: () =>
+    props.scenarios?.find((option) => option.id === chosen.value)?.id ?? props.scenarios?.[0]?.id,
+  set: (value) => {
+    chosen.value = value
+  },
+})
+
+useDemoScenarioCookie(scenario)
 
 const { view, file } = useDemoAddress(() =>
   demoFileLabels(props.sources.map((source) => source.path)),
@@ -97,16 +120,17 @@ defineExpose({ reset })
         </div>
       </div>
       <!-- The panel that does not show stays in the page: the example keeps its state. -->
-      <DemoStage
-        ref="stage"
-        :layout="layout"
-        :frame="frame"
-        :title="title"
-        :hidden="view !== 'preview'"
-        @reset="resetStopped"
-      >
-        <slot name="example" />
-      </DemoStage>
+      <div class="demo-showcase__preview" :hidden="view !== 'preview'">
+        <DemoStage ref="stage" :layout="layout" :frame="frame" :title="title" @reset="resetStopped">
+          <slot name="example" :scenario="scenario" />
+        </DemoStage>
+        <DemoScenarioBar
+          v-if="scenarios && scenario !== undefined"
+          v-model="scenario"
+          class="demo-showcase__bar demo-showcase__bar--foot"
+          :scenarios="scenarios"
+        />
+      </div>
       <DemoCode v-model:file="file" :sources="sources" :hidden="view !== 'code'" @status="say" />
       <p class="ws-visually-hidden" role="status">{{ status }}</p>
     </section>
@@ -167,6 +191,13 @@ defineExpose({ reset })
   background: var(--ws-color-surface);
 }
 
+/* The foot of the example: its rule is over it, and the padding that stands across from it under. */
+.demo-showcase__bar--foot {
+  padding-block: 0 var(--ws-border-width-thin);
+  border-top: var(--ws-border-width-thin) solid var(--ws-color-border);
+  border-bottom: 0;
+}
+
 /* ---- the left half: the running example, or its code */
 
 .demo-showcase__actions {
@@ -181,6 +212,15 @@ defineExpose({ reset })
   min-width: 0;
   min-height: 0;
   border-inline-end: var(--ws-border-width-thin) solid var(--ws-color-border);
+}
+
+/* The example over its scenarios, which take their room from it and not from the page. */
+.demo-showcase__preview {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
 }
 
 /* ---- the right half: the explanation */

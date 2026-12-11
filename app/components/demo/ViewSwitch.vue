@@ -4,10 +4,7 @@ export type DemoView = 'preview' | 'code'
 </script>
 
 <script setup lang="ts">
-/**
- * The switch between the running example and its code: the design system's segmented control.
- * Each button is a stop of the Tab key, and Enter or Space presses it.
- */
+/** The switch between the running example and its code, a group named View. */
 const view = defineModel<DemoView>({ required: true })
 
 const options: readonly { value: DemoView; label: string }[] = [
@@ -17,31 +14,5 @@ const options: readonly { value: DemoView; label: string }[] = [
 </script>
 
 <template>
-  <div class="ws-segmented demo-view-switch" role="group" aria-label="View">
-    <button
-      v-for="option in options"
-      :key="option.value"
-      type="button"
-      :aria-pressed="view === option.value"
-      @click="view = option.value"
-    >
-      {{ option.label }}
-    </button>
-  </div>
+  <DemoSegmented v-model="view" class="demo-view-switch" :options="options" aria-label="View" />
 </template>
-
-<style scoped>
-.demo-view-switch {
-  flex: none;
-}
-
-/*
- * The design system draws the segmented control at the height of a control only, too tall for a
- * bar: in a bar it takes the small control's measures, from the same tier.
- */
-.demo-view-switch > button {
-  min-height: var(--ws-control-height-sm);
-  padding-inline: var(--ws-space-12);
-  font: var(--ws-text-label-sm);
-}
-</style>

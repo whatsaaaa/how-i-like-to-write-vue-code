@@ -8,6 +8,14 @@ import userSearchServer from '~~/server/demos/user-search.ts?source'
 
 definePageMeta({ layout: 'demo' })
 
+/** How the server answers the search: as usual, after two seconds, with nobody, or not at all. */
+const scenarios = [
+  { id: 'answers', label: 'Answers' },
+  { id: 'slow', label: 'Slow' },
+  { id: 'empty', label: 'Empty' },
+  { id: 'fails', label: 'Fails' },
+]
+
 useSeoMeta({
   title: 'Search as you type',
   description:
@@ -20,6 +28,7 @@ useSeoMeta({
     title="Search as you type"
     kind="composable"
     :sources="[useUserSearchTs, userSearchVue, usersApiTs, userTs, userSearchServer]"
+    :scenarios="scenarios"
   >
     <template #example>
       <UserSearch />
@@ -76,8 +85,9 @@ useSeoMeta({
     </p>
     <DemoCallout kind="tip" title="Try it">
       <p>
-        Open the network panel of your browser's tools and type <code>marko</code> quickly. One
-        request goes out, for the whole name, a quarter of a second after the last key.
+        Choose Slow under the example, type <code>ma</code>, and while it says Searching, type on to
+        <code>marko</code>. The slow answer for <code>ma</code> never shows: only the one for
+        <code>marko</code> does.
       </p>
     </DemoCallout>
 
