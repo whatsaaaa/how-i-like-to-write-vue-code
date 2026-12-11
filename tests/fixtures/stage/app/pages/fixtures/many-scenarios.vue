@@ -31,6 +31,9 @@ useSeoMeta({ title: 'Many scenarios' })
 
     <template #lead>An example handed the scenario chosen, out of more than fit a phone.</template>
 
-    <p>The text under the example.</p>
+    <p>
+      The text under the example, and another demo:
+      <NuxtLink to="/fixtures/fetching-example">An example that fetches as it starts</NuxtLink>.
+    </p>
   </DemoShowcase>
 </template>

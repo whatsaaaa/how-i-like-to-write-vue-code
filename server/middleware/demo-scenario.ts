@@ -1,8 +1,5 @@
 import { createError, defineEventHandler, getCookie } from 'h3'
-import { DEMO_SCENARIO_COOKIE } from '../../shared/utils/demo-scenario'
-
-/** Where the demos' requests go: every route under it plays out the scenario a reader chose. */
-const DEMO_ROUTES = '/api/demos/'
+import { DEMO_ROUTES, DEMO_SCENARIO_COOKIE } from '../../shared/utils/demo-scenario'
 
 /** How long a Slow request waits before it is answered, in milliseconds. */
 export const SLOW_DELAY = 2000

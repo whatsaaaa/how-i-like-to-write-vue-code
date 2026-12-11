@@ -662,12 +662,30 @@ describe('the scenarios', () => {
       .find((button) => button.text() === label)!
       .trigger('click')
 
-  /** The scenario the cookie carries to the server, if any. */
-  const cookie = () =>
-    document.cookie
-      .split('; ')
-      .find((pair) => pair.startsWith(`${DEMO_SCENARIO_COOKIE}=`))
-      ?.slice(DEMO_SCENARIO_COOKIE.length + 1)
+  /**
+   * The scenario the cookie carries with a request to the address, if any. A page sees the cookies
+   * that go with its own address, so this reads them with the page at that address for a moment.
+   */
+  function cookieFor(path: string) {
+    const here = location.pathname + location.search + location.hash
+    history.replaceState(history.state, '', path)
+    try {
+      return document.cookie
+        .split('; ')
+        .find((pair) => pair.startsWith(`${DEMO_SCENARIO_COOKIE}=`))
+        ?.slice(DEMO_SCENARIO_COOKIE.length + 1)
+    } finally {
+      history.replaceState(history.state, '', here)
+    }
+  }
+
+  /** The scenario the cookie carries to the demo's server, if any. */
+  const cookie = () => cookieFor('/api/demos/user-search')
+
+  /** A cookie left from before, as a demo on Fails leaves it. */
+  const leaveFails = () => {
+    document.cookie = `${DEMO_SCENARIO_COOKIE}=fails; Path=/api/demos/`
+  }
 
   /** Tells the page that its tab went to the background, or came back. */
   function setVisibility(state: DocumentVisibilityState) {
@@ -676,11 +694,11 @@ describe('the scenarios', () => {
   }
 
   afterEach(() => {
-    document.cookie = `${DEMO_SCENARIO_COOKIE}=; Path=/; Expires=${new Date(0).toUTCString()}`
+    document.cookie = `${DEMO_SCENARIO_COOKIE}=; Path=/api/demos/; Expires=${new Date(0).toUTCString()}`
   })
 
   it('has no bar, hands the example no scenario and leaves the cookie alone without scenarios', async () => {
-    document.cookie = `${DEMO_SCENARIO_COOKIE}=fails; Path=/`
+    leaveFails()
     const wrapper = await mount(undefined, {}, withScenario)
     expect(wrapper.find('.demo-scenario-bar').exists()).toBe(false)
     expect(group(wrapper).exists()).toBe(false)
@@ -731,7 +749,7 @@ describe('the scenarios', () => {
   })
 
   it('opens on the first scenario, whatever the cookie says from before', async () => {
-    document.cookie = `${DEMO_SCENARIO_COOKIE}=fails; Path=/`
+    leaveFails()
     const wrapper = await mountScenarios()
     expect(pressed(wrapper)).toEqual(['Answers'])
     expect(cookie()).toBe('answers')
@@ -770,6 +788,40 @@ describe('the scenarios', () => {
     expect(pressed(wrapper)).toEqual(['Empty'])
     expect(wrapper.get('.scenario').text()).toBe('empty')
     expect(cookie()).toBe('empty')
+  })
+
+  it('sends the cookie with the demo routes’ requests only, never with a page’s', async () => {
+    const wrapper = await mountScenarios()
+    await choose(wrapper, 'Fails')
+    expect(cookieFor('/api/demos/user-search?q=ma')).toBe('fails')
+    expect(cookieFor('/demos/search-as-you-type')).toBeUndefined()
+    expect(cookieFor('/')).toBeUndefined()
+    expect(cookieFor('/api/users')).toBeUndefined()
+  })
+
+  it('takes the cookie away for good as the reader leaves for another page in the app', async () => {
+    const wrapper = await mountScenarios()
+    await choose(wrapper, 'Fails')
+    const router = useRouter()
+
+    // a heading of the text is still this page
+    await router.push('/demos/search-as-you-type#files')
+    expect(cookie()).toBe('fails')
+    // a navigation stopped on its way leaves the reader here
+    const stopAll = router.beforeEach(() => false)
+    await router.push('/')
+    stopAll()
+    expect(cookie()).toBe('fails')
+
+    // gone once the next page is on its way, while this demo is still in the page
+    await router.push('/')
+    expect(wrapper.exists()).toBe(true)
+    expect(cookie()).toBeUndefined()
+    await choose(wrapper, 'Slow')
+    setVisibility('hidden')
+    setVisibility('visible')
+    window.dispatchEvent(new Event('pageshow'))
+    expect(cookie()).toBeUndefined()
   })
 
   it('takes the cookie away with the demo, so another page is answered as usual', async () => {

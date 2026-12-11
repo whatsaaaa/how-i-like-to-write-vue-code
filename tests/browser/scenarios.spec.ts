@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page, type Request } from '@playwright/test'
 import { THEMES, VIEWPORTS, measureOverflow, open } from './pages.ts'
 
 /*
@@ -11,6 +11,8 @@ const DEMO = '/demos/search-as-you-type'
 const ALONE = '/fixtures/user-search'
 /** A demo with more scenarios than a phone has room for, whose example says which it is handed. */
 const MANY = '/fixtures/many-scenarios'
+/** A demo whose example asks the server for the users matching "ma" as it starts. */
+const FETCHING = '/fixtures/fetching-example'
 
 const SCENARIOS = ['Answers', 'Slow', 'Empty', 'Fails'] as const
 
@@ -110,6 +112,10 @@ const inner = (locator: Locator) =>
 /** The scenario the cookie carries to the server, if any. */
 const cookie = async (page: Page) =>
   (await page.context().cookies()).find(({ name }) => name === 'demo-scenario')?.value
+
+/** The scenario a request carried to the server in its cookie, if any. */
+const carried = async (request: Request) =>
+  (await request.headerValue('cookie'))?.match(/(?:^|; )demo-scenario=([^;]*)/)?.[1]
 
 for (const { name, viewport, isMobile, hasTouch } of [desktop, phone]) {
   test.describe(`${name}, the keyboard`, () => {
@@ -248,6 +254,57 @@ test.describe('desktop, what is kept and what is not', () => {
     expect(await cookie(page)).toBe('answers')
     await searchFor(page, 'ma')
     await expect(status).toHaveText('2 found')
+  })
+
+  test('the cookie goes with the demo’s requests only, never with a page’s', async ({ page }) => {
+    await open(page, DEMO, 'dark')
+    await parts(page).scenario('Fails').click()
+
+    /** Asks the server for a path from the page, as a request of its own would. */
+    const sent = async (path: string) => {
+      const [request] = await Promise.all([
+        page.waitForRequest((request) => new URL(request.url()).pathname === path),
+        page.evaluate((path) => fetch(path).then(({ status }) => status), path),
+      ])
+      return carried(request)
+    }
+    expect(await sent('/api/demos/user-search')).toBe('fails')
+    expect(await sent('/')).toBeUndefined()
+    expect(await sent(ALONE)).toBeUndefined()
+
+    const reload = await page.reload()
+    expect(await carried(reload!.request())).toBeUndefined()
+  })
+
+  test('a reload of an example that fetches as it starts is rendered on the server as usual', async ({
+    page,
+  }) => {
+    await open(page, FETCHING, 'dark')
+    const answer = page.locator('.fetching-example')
+    await expect(answer).toHaveText('2 found')
+    await parts(page).scenario('Fails').click()
+    expect(await cookie(page)).toBe('fails')
+
+    const reload = await page.reload()
+    // the page as the server rendered it, before the app takes over
+    expect(await reload!.text()).toContain('2 found')
+    await expect(answer).toHaveText('2 found')
+    await expect(parts(page).pressed).toHaveText('Answers')
+  })
+
+  test('another demo reached in the app on Fails is answered as usual as it starts', async ({
+    page,
+  }) => {
+    await open(page, MANY, 'dark')
+    await parts(page).scenario('Fails').click()
+    expect(await cookie(page)).toBe('fails')
+
+    const asked = page.waitForRequest((request) => request.url().includes('/api/demos/'))
+    await page.getByRole('link', { name: 'An example that fetches as it starts' }).click()
+    expect(await carried(await asked)).toBeUndefined()
+    await expect(page.locator('.fetching-example')).toHaveText('2 found')
+    await expect(parts(page).pressed).toHaveText('Answers')
+    expect(await cookie(page)).toBe('answers')
   })
 
   test('another page is answered as usual, whether it is loaded or reached in the app', async ({
