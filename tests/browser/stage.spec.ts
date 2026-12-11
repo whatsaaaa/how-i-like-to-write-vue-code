@@ -1,9 +1,10 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { COLOR_MODE_STORAGE_KEY } from '../../shared/utils/color-mode.ts'
 import { THEMES, VIEWPORTS, measureOverflow, open } from './pages.ts'
 
 /*
- * The stage of the running example: Reset, the example that stops, the example that loads, and a
- * whole page in a frame. The pages under /fixtures/ are the browser tests' own, from the layer in
+ * The stage of the running example: Reset, the example that stops, the example that loads, how
+ * the example sits in its panel, and a whole page in a frame. The pages under /fixtures/ are the browser tests' own, from the layer in
  * tests/fixtures/stage that their build adds.
  */
 
@@ -11,8 +12,14 @@ const DEMO = '/demos/search-as-you-type'
 const STOPPED = '/fixtures/stopped-example'
 const SLOW = '/fixtures/slow-example'
 const CLIENT_ONLY = '/fixtures/client-only-example'
+const LATE = '/fixtures/late-example'
 const WHOLE_PAGE = '/fixtures/whole-page'
 const FRAMED = '/fixtures/user-search'
+/** One input as the example, set as the address ends: top, center or fill. */
+const LAYOUT = '/fixtures/layout-'
+
+/** How long an example may take before the stage says it is loading, as the design says. */
+const LOADING_DELAY = 200
 
 const phone = VIEWPORTS.find(({ name }) => name === 'phone')!
 const desktop = VIEWPORTS.find(({ name }) => name === 'desktop')!
@@ -51,6 +58,76 @@ const parts = (page: Page) => {
     body: page.locator('.demo-showcase__body'),
   }
 }
+
+/** What the tests use of the app in a page: the globals Vue gives its components. */
+interface App {
+  config: {
+    globalProperties: {
+      $nuxt: { isHydrating: boolean }
+      $router: { push: (to: string) => Promise<unknown> }
+      $colorMode: { preference: string }
+    }
+  }
+}
+
+/** The element the app is mounted on, which holds the app once it runs. */
+type Root = Element & { __vue_app__?: App }
+
+/** Waits for the app to have taken the page over. */
+const waitForApp = (page: Page) =>
+  page.waitForFunction(
+    () =>
+      (document.querySelector('#__nuxt') as Root | null)?.__vue_app__?.config.globalProperties.$nuxt
+        .isHydrating === false,
+  )
+
+/** Goes to another page of the app as a link does, in the page, once the app has taken it over. */
+async function navigate(page: Page, path: string) {
+  await waitForApp(page)
+  await page.evaluate((to) => {
+    const app = (document.querySelector('#__nuxt') as Root).__vue_app__!
+    void app.config.globalProperties.$router.push(to)
+  }, path)
+}
+
+/** Switches the theme as a theme button does: through the color mode of the app in the page. */
+const switchTheme = (page: Page, preference: string) =>
+  page.evaluate((to) => {
+    const app = (document.querySelector('#__nuxt') as Root).__vue_app__!
+    app.config.globalProperties.$colorMode.preference = to
+  }, preference)
+
+/** The times of the frames, as the probe of watchLoading() saw them. */
+interface Seen {
+  /** The first frame the example's panel had nothing rendered in it. */
+  empty?: number
+  /** The first frame "Loading example" showed. */
+  shown?: number
+}
+
+/**
+ * Watches every frame of the page from its very start, before the app runs, for when the
+ * example's panel first has nothing rendered in it, no element and no words, and when "Loading
+ * example" first shows.
+ */
+const watchLoading = (page: Page) =>
+  page.addInitScript(() => {
+    const seen: Seen = {}
+    Object.assign(window, { seen })
+    const look = (time: number) => {
+      const example = document.querySelector('.demo-stage__example')
+      if (example && !example.childElementCount && !example.textContent?.trim()) seen.empty ??= time
+      const words = [...document.querySelectorAll('.demo-stage *')].find(
+        (element) => element.textContent === 'Loading example',
+      )
+      if (words?.checkVisibility({ visibilityProperty: true })) seen.shown ??= time
+      requestAnimationFrame(look)
+    }
+    requestAnimationFrame(look)
+  })
+
+/** What the probe of watchLoading() has seen so far. */
+const seen = (page: Page) => page.evaluate(() => (window as Window & { seen?: Seen }).seen!)
 
 /** An element's box on the page, from the top of the document. */
 const pageBox = (locator: Locator) =>
@@ -251,7 +328,100 @@ test.describe('the example loading', () => {
     await expect(search).toBeVisible({ timeout: 15_000 })
     await expect(loading).toHaveCount(0)
   })
+
+  test('says a client-only example reached from another page is loading, from 200 ms until it has loaded', async ({
+    page,
+  }) => {
+    // the example's own file arrives late
+    await page.route('**/_nuxt/*.js', async (route) => {
+      const response = await route.fetch()
+      if ((await response.text()).includes('The late example has loaded.'))
+        await new Promise((resolve) => setTimeout(resolve, 1500))
+      await route.fulfill({ response })
+    })
+    await watchLoading(page)
+    await open(page, DEMO, 'dark')
+    await navigate(page, LATE)
+    const { loading, stage } = parts(page)
+    const late = stage.getByText('The late example has loaded.')
+
+    await expect(loading).toBeVisible()
+    await expect(late).toHaveCount(0)
+    const [panel, words] = [
+      await stage.locator('.demo-stage').boundingBox(),
+      await loading.boundingBox(),
+    ]
+    expect(Math.abs(words!.x + words!.width / 2 - (panel!.x + panel!.width / 2))).toBeLessThan(1)
+    expect(Math.abs(words!.y + words!.height / 2 - (panel!.y + panel!.height / 2))).toBeLessThan(1)
+
+    await expect(late).toBeVisible()
+    await expect(loading).toHaveCount(0)
+    // nothing showed while the panel had had nothing in it for less than the delay, to within the
+    // millisecond the browser rounds a frame's time to
+    const { empty, shown } = await seen(page)
+    expect(shown! - empty!).toBeGreaterThanOrEqual(LOADING_DELAY - 1)
+  })
+
+  test('never says an example whose root is an input is loading, before or after the app takes over', async ({
+    page,
+  }) => {
+    // the app's scripts arrive late, so the page stays as the server sent it for a while
+    await page.route('**/_nuxt/*.js', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1500))
+      await route.continue()
+    })
+    await watchLoading(page)
+    await page.goto(`${LAYOUT}center`, { waitUntil: 'commit' })
+    const { loading } = parts(page)
+    await expect(page.getByRole('textbox', { name: 'Name' })).toBeVisible()
+
+    await waitForApp(page)
+    // the stage has looked at the example, and has nothing more to say
+    await expect(loading).toHaveCount(0)
+    expect((await seen(page)).shown).toBeUndefined()
+  })
 })
+
+for (const { name, viewport, isMobile, hasTouch } of [desktop, phone]) {
+  test.describe(`${name}, the layout`, () => {
+    test.use({ viewport, isMobile, hasTouch, colorScheme: 'dark' })
+
+    /** The padding at the top of the panel, the design system's 32 px, or 24 px below 64rem. */
+    const padding = name === 'desktop' ? 32 : 24
+
+    /** The boxes of the example's panel and of the example in it. */
+    const boxes = async (page: Page, example: Locator) => ({
+      panel: (await page.locator('.demo-stage').boundingBox())!,
+      example: (await example.boundingBox())!,
+    })
+
+    /** How far the example is from the middle of its panel, sideways and down. */
+    const offCenter = ({ panel, example }: Awaited<ReturnType<typeof boxes>>) => ({
+      x: Math.abs(example.x + example.width / 2 - (panel.x + panel.width / 2)),
+      y: Math.abs(example.y + example.height / 2 - (panel.y + panel.height / 2)),
+    })
+
+    test('sets the example at the top by default, centered sideways', async ({ page }) => {
+      await open(page, DEMO, 'dark')
+      const measured = await boxes(page, page.getByRole('search'))
+      expect(Math.abs(measured.example.y - measured.panel.y - padding)).toBeLessThan(1)
+      expect(offCenter(measured).x).toBeLessThan(1)
+    })
+
+    test('sets the example in the middle with center', async ({ page }) => {
+      await open(page, `${LAYOUT}center`, 'dark')
+      const measured = await boxes(page, page.getByRole('textbox', { name: 'Name' }))
+      expect(offCenter(measured).x).toBeLessThan(1)
+      expect(offCenter(measured).y).toBeLessThan(1)
+    })
+
+    test('makes the example as big as its panel with fill', async ({ page }) => {
+      await open(page, `${LAYOUT}fill`, 'dark')
+      const { panel, example } = await boxes(page, page.getByRole('textbox', { name: 'Name' }))
+      expect(example).toEqual(panel)
+    })
+  })
+}
 
 test.describe('a whole page in a frame', () => {
   test.use({ viewport: desktop.viewport, colorScheme: 'dark' })
@@ -303,19 +473,38 @@ test.describe('a whole page in a frame', () => {
     await expect(framed.locator('html')).toHaveClass('dark')
     await framed.getByRole('searchbox').fill('ma')
 
-    // the theme switched as a theme button does: through the color mode of the page around it
-    await page.evaluate(() => {
-      const app = (document.querySelector('#__nuxt') as Element & { __vue_app__: App }).__vue_app__
-      app.config.globalProperties.$colorMode.preference = 'light'
-
-      interface App {
-        config: { globalProperties: { $colorMode: { preference: string } } }
-      }
-    })
+    await switchTheme(page, 'light')
     await expect(page.locator('html')).toHaveClass('light')
     await expect(framed.locator('html')).toHaveClass('light')
     // the page in the frame was not loaded again: what was typed is still there
     await expect(framed.getByRole('searchbox')).toHaveValue('ma')
+  })
+
+  test('leaves a page of the site in another tab in its own theme', async ({ page, context }) => {
+    const other = await context.newPage()
+    for (const tab of [page, other]) {
+      await open(tab, DEMO, 'dark')
+      await waitForApp(tab)
+    }
+    // the other tab's theme as the browser tells it of the switch, after the app has heard of it
+    await other.evaluate((key) => {
+      const app = (document.querySelector('#__nuxt') as Root).__vue_app__!
+      const told = new Promise<string>((resolve) =>
+        addEventListener('storage', (event) => {
+          if (event.key === key) resolve(app.config.globalProperties.$colorMode.preference)
+        }),
+      )
+      Object.assign(window, { told, before: app.config.globalProperties.$colorMode.preference })
+    }, COLOR_MODE_STORAGE_KEY)
+
+    await switchTheme(page, 'light')
+    await expect(page.locator('html')).toHaveClass('light')
+    const { told, before } = await other.evaluate(async () => {
+      const tab = window as Window & { told?: Promise<string>; before?: string }
+      return { told: await tab.told, before: tab.before }
+    })
+    expect(told).toBe(before)
+    await expect(other.locator('html')).toHaveClass('dark')
   })
 })
 

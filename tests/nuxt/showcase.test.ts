@@ -66,6 +66,7 @@ afterEach(() => {
   for (const wrapper of mounted.splice(0)) wrapper.unmount()
   vi.useRealTimers()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
 describe('DemoShowcase', () => {
@@ -399,12 +400,16 @@ describe('Reset', () => {
 })
 
 describe('the example stopped', () => {
-  /** Mounts an example that throws, and records what reaches the app's own error handling. */
+  /**
+   * Mounts an example that throws, and records what reaches the app's own error handling, and
+   * what the console is given.
+   */
   async function mountBreaking(example: Component = BreakingExample) {
     const reached = vi.fn()
     const unhook = useNuxtApp().hook('vue:error', reached)
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
     const wrapper = await mountWith(example)
-    return { wrapper, reached, unhook }
+    return { wrapper, reached, logged, unhook }
   }
 
   it('shows that it stopped, and why, in place of the example', async () => {
@@ -418,6 +423,19 @@ describe('the example stopped', () => {
     expect(wrapper.find('.demo-stage__example').exists()).toBe(false)
     // the error goes no further than the element
     expect(reached).not.toHaveBeenCalled()
+    unhook()
+  })
+
+  it('gives the console the error itself, with its stack, for the developer', async () => {
+    const { wrapper, logged, unhook } = await mountBreaking()
+    expect(logged).not.toHaveBeenCalled()
+    await wrapper.get('.demo-stage button').trigger('click')
+    // what the example threw: the error, not its message, as the stack is in the error
+    expect(logged).toHaveBeenCalledOnce()
+    const [error] = logged.mock.calls[0]!
+    expect(error).toBeInstanceOf(TypeError)
+    expect((error as TypeError).message).toBe('The example broke on purpose')
+    expect((error as TypeError).stack).toContain('BreakingExample')
     unhook()
   })
 
@@ -519,15 +537,33 @@ describe('the example loading', () => {
     await flushPromises()
     expect(wrapper.find('.slow-example').exists()).toBe(true)
   })
-})
 
-describe('the layout', () => {
-  const layout = (wrapper: VueWrapper) => wrapper.get('.demo-stage').attributes('data-layout')
+  /** Whether the stage has "Loading example" in it, which the stylesheet shows after the delay. */
+  const waiting = (wrapper: VueWrapper) =>
+    wrapper.get('.demo-stage').text().includes('Loading example')
 
-  it('sits the example at the top by default, in the middle, or filling the panel', async () => {
-    expect(layout(await mount())).toBe('top')
-    expect(layout(await mount(undefined, { layout: 'center' }))).toBe('center')
-    expect(layout(await mount(undefined, { layout: 'fill' }))).toBe('fill')
+  it('says it is loading while the example has rendered nothing yet, until it has', async () => {
+    // an example that renders nothing at first, as a client-only one does while its file loads
+    const loaded = ref(false)
+    const Late = defineComponent(
+      () => () => (loaded.value ? h('p', { class: 'late' }, 'The example') : null),
+    )
+    const wrapper = await mountWith(Late)
+    await flushPromises()
+    expect(waiting(wrapper)).toBe(true)
+
+    loaded.value = true
+    await flushPromises()
+    expect(wrapper.get('.late').text()).toBe('The example')
+    expect(waiting(wrapper)).toBe(false)
+  })
+
+  it('never says an example of one empty element, such as an input, is loading', async () => {
+    const Field = defineComponent(() => () => h('input', { 'aria-label': 'Name' }))
+    const wrapper = await mountWith(Field, { layout: 'center' })
+    await flushPromises()
+    expect(wrapper.find('.demo-stage input').exists()).toBe(true)
+    expect(waiting(wrapper)).toBe(false)
   })
 })
 

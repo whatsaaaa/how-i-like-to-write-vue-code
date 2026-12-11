@@ -51,26 +51,45 @@ const stopped = shallowRef<{ message: string }>()
 onErrorCaptured((error) => {
   // String() reads an error as its name and its message: "TypeError: users is not iterable"
   stopped.value = { message: String(error) }
+  // the error goes no further, so the console is where its stack is still found
+  console.error(error)
   return false
 })
+
+/*
+ * Whether the example has rendered nothing yet, no element and no words, as a client-only one has
+ * not until it has loaded: the stage then says it is loading, once the delay has passed, and the
+ * stylesheet times it. The stage looks at the example once it is in the page, and again whenever
+ * it changes. Until it has looked at the one the server rendered, this is undefined, and the
+ * stylesheet tells by the example's shape, as the app is not running yet.
+ */
+const nuxtApp = useNuxtApp()
+const empty = ref<boolean | undefined>(
+  import.meta.client && !nuxtApp.isHydrating ? false : undefined,
+)
+const example = useTemplateRef('example')
+
+watch(example, (element, _, onCleanup) => {
+  if (!element) return
+  const look = () => (empty.value = !element.childElementCount && !element.textContent?.trim())
+  const observer = new MutationObserver(look)
+  observer.observe(element, { childList: true, characterData: true, subtree: true })
+  // once what is in it has mounted too: a client-only example only then renders what it holds
+  void nextTick(look)
+  onCleanup(() => observer.disconnect())
+})
+
+const waitingDelay = `${DEMO_LOADING_DELAY}ms`
 
 /** Starts the example again from nothing, or loads the page in the frame again. */
 function reset() {
   stopped.value = undefined
+  // the browser starts it this time, and the stage looks at it once it is in the page
+  empty.value = false
   run.value += 1
 }
 
 defineExpose({ reset })
-
-/*
- * A client-only example is empty in the page as the server sends it, until the app has taken the
- * page over. The page says it is loading until then, but only past the delay: as the app is not
- * running yet, the stylesheet times it, and shows it only while the example is empty.
- */
-const nuxtApp = useNuxtApp()
-const hydrated = ref(import.meta.client && !nuxtApp.isHydrating)
-onMounted(() => (hydrated.value = true))
-const waitingDelay = `${DEMO_LOADING_DELAY}ms`
 </script>
 
 <template>
@@ -97,7 +116,7 @@ const waitingDelay = `${DEMO_LOADING_DELAY}ms`
 
     <template v-else>
       <Suspense :key="run">
-        <div class="demo-stage__example">
+        <div ref="example" class="demo-stage__example">
           <slot />
         </div>
         <template #fallback>
@@ -105,8 +124,9 @@ const waitingDelay = `${DEMO_LOADING_DELAY}ms`
         </template>
       </Suspense>
       <p
-        v-if="!hydrated"
+        v-if="empty !== false"
         class="demo-stage__waiting"
+        :class="{ 'demo-stage__waiting--empty': empty }"
         :style="{ animationDelay: waitingDelay }"
         aria-hidden="true"
       >
@@ -190,8 +210,14 @@ const waitingDelay = `${DEMO_LOADING_DELAY}ms`
   visibility: hidden;
 }
 
-/* The server's placeholder of a client-only example is an empty element, or nothing. */
-.demo-stage__example:is(:empty, :has(> :only-child:empty)) ~ .demo-stage__waiting {
+/*
+ * It shows once the stage has seen the example render nothing. Before that, the example's shape
+ * tells: the server's placeholder of a client-only example is nothing, or an empty span
+ * (<ClientOnly>) or div (a .client component) alone. An example whose root is another empty
+ * element, such as an input, has rendered.
+ */
+.demo-stage__example:is(:empty, :has(> :is(span, div):only-child:empty)) ~ .demo-stage__waiting,
+.demo-stage__waiting--empty {
   /* after the delay the element's own style gives */
   animation: demo-stage-waiting 0s forwards;
 }
