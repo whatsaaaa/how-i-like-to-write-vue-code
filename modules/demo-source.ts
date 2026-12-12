@@ -45,7 +45,7 @@ interface RegionText {
  * rest of the file is kept as it is.
  *
  * A region has the file's language, but a region of a Vue file that is in one block has the
- * block's language: the script's, CSS for a style, Vue's template language for the template.
+ * block's: its `lang` as blockLang names it, and Shiki's language as blockLanguage names it.
  *
  * @param text The file's text.
  * @param lang The file's extension, such as `ts` or `vue`.
