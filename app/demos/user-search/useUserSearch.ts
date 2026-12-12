@@ -2,13 +2,11 @@ import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import type { SearchStatus, User } from './user'
 import { fetchUsers } from './users.api'
 
-interface UseUserSearchOptions {
-  /** How long to wait after the last keystroke, in milliseconds. */
-  debounce?: number
-}
+/** How long to wait after the last keystroke, in milliseconds. */
+const DEBOUNCE = 250
 
 /** Searches users as the term changes: debounced, with only the latest request kept. */
-export function useUserSearch({ debounce = 250 }: UseUserSearchOptions = {}) {
+export function useUserSearch() {
   const term = ref('')
   const users = shallowRef<User[]>([])
   const status = ref<SearchStatus>('idle')
@@ -45,7 +43,7 @@ export function useUserSearch({ debounce = 250 }: UseUserSearchOptions = {}) {
       clearTimeout(timer)
       if (!trimmed) return reset('idle')
       reset('loading')
-      timer = setTimeout(() => search(trimmed), debounce)
+      timer = setTimeout(() => search(trimmed), DEBOUNCE)
     },
   )
   // #endregion watch
