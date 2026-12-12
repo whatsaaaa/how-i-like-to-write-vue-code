@@ -28,17 +28,17 @@ useSeoMeta({ title: 'A long explanation' })
       and asks for a change through an action, so every change has one place where it happens.
     </p>
 
-    <h2>Getters</h2>
+    <h2 id="getters">Getters</h2>
     <p>
       A getter is a value worked out from the state: the orders still open, the orders of one city,
       the total of a day. It is worked out again only when the state it reads changes.
     </p>
-    <h3>Open orders</h3>
+    <h3 id="open-orders">Open orders</h3>
     <p>
       The orders that have not shipped yet, newest first. The list under the example shows them, and
       it follows every action without a line of code of its own.
     </p>
-    <h3>Orders by city</h3>
+    <h3 id="orders-by-city">Orders by city</h3>
     <p>
       The orders grouped by the city they go to: Belgrade, Novi Sad, Niš, Kragujevac and Subotica,
       each with its own count.
@@ -54,24 +54,24 @@ useSeoMeta({ title: 'A long explanation' })
       Stefan Jovanović orders a shelf to Subotica: the action checks the order, adds it at the end
       and gives it the next number.
     </p>
-    <h3>Shipping an order</h3>
+    <h3 id="shipping-an-order">Shipping an order</h3>
     <p>An order that ships leaves the open orders, and the count of its city goes down by one.</p>
 
-    <h2>Four states, one status</h2>
+    <h2 id="four-states-one-status">Four states, one status</h2>
     <p>
       The store says where it is with one status: idle, loading, done or failed. A component never
       guesses what to show; it reads the status and the orders.
     </p>
 
-    <h2>Errors</h2>
+    <h2 id="errors">Errors</h2>
     <p>
       An action that fails leaves the state as it was and sets the status to failed, with the
       error's message. The example shows it in a callout, with a button that tries again.
     </p>
-    <h3>Errors</h3>
-    <p>A sub-section with the same words as its section, so its id has to differ.</p>
+    <h3 id="trying-again">Trying again</h3>
+    <p>The button runs the action again, and the callout goes once the order is in.</p>
 
-    <h2>Testing the store</h2>
+    <h2 id="testing-the-store">Testing the store</h2>
     <p>
       Each getter and each action has a test of its own. The tests make a fresh store for every
       case, so no case depends on the one before it.
@@ -81,7 +81,7 @@ useSeoMeta({ title: 'A long explanation' })
       order each, to every city the shop sends to.
     </p>
 
-    <h2>Files</h2>
+    <h2 id="files">Files</h2>
     <p>The demo is one file, the example, which the Code view shows.</p>
     <p>
       The text ends here. The last sections are short, so the text cannot scroll far enough to bring

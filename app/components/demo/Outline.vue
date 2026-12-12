@@ -4,29 +4,25 @@ import type { DemoOutlineSection } from '~/utils/demoOutline'
 
 /**
  * The outline of a long explanation: a button, Outline, that opens a list of the text's headings
- * under it, a navigation of links, the sections with their sub-sections. The list opens on the
- * edge of `anchor` that `align` names, so it can stand on the text's own edge.
+ * under it, a navigation of links, the sections with their sub-sections. The list opens under
+ * `anchor`, its end on the anchor's end, so it can stand on the text's own edge.
  *
  * Choosing a heading closes the list, scrolls the text until the heading stands under the bar
  * that stays, as the headings' scroll margin says, and moves the focus to it. The address takes the
  * heading's hash, in place, as it takes the view and the file. A link opened in a new tab or copied
  * is a link to the heading like any other.
  *
- * Escape, a press outside the list or the focus leaving it closes the list, and the focus goes back
- * to the button. The button is the system's ghost button, at the size of the bars.
+ * Escape closes the list and gives the focus back to the button. A press outside the list or the
+ * focus leaving it closes it too, and leaves the focus where it went. The button is the system's
+ * ghost button, at the size of the bars.
  */
-const props = withDefaults(
+withDefaults(
   defineProps<{
     outline: readonly DemoOutlineSection[]
-    /**
-     * Which edge of the anchor the list stands on. At the start the button begins its row, with its
-     * label on the row's edge, as the list's edge is.
-     */
-    align?: 'start' | 'end'
     /** What the list opens under. By default the button. */
     anchor?: Element
   }>(),
-  { align: 'end', anchor: undefined },
+  { anchor: undefined },
 )
 
 const appConfig = useAppConfig()
@@ -65,7 +61,10 @@ function show(heading: HTMLElement) {
   history.replaceState({ ...history.state, current: fullPath }, '', href)
 }
 
-/** The list has closed: the focus goes to the heading chosen, or back to the button. */
+/**
+ * The list has closed: the focus goes to the heading chosen. With none, Escape gives it back to the
+ * button, and a press or the focus outside leaves it where it went.
+ */
 function closed(event: Event) {
   const heading = chosen
   chosen = undefined
@@ -74,20 +73,19 @@ function closed(event: Event) {
   show(heading)
 }
 
-const content = computed(() => ({
-  side: 'bottom' as const,
-  align: props.align,
+const content = {
+  side: 'bottom',
+  align: 'end',
   sideOffset: 8,
   'aria-label': 'Outline',
   onCloseAutoFocus: closed,
-}))
+} as const
 </script>
 
 <template>
   <UPopover v-model:open="open" :content="content" :reference="anchor">
     <DemoAction
       class="demo-outline"
-      :at-start="align === 'start'"
       label="Outline"
       :trailing-icon="appConfig.ui.icons.chevronDown"
     />
@@ -124,9 +122,9 @@ const content = computed(() => ({
 <style scoped>
 /*
  * The list: of one width, in whole pixels, so its edge stands on the anchor's to the pixel, and a
- * long heading wraps; and as tall as there is room for under the button, where it scrolls. Each link has room around its words for the ring
- * drawn inside it, and the list takes the room back from the panel's padding, so the words stand
- * as far from the panel's edge on every side.
+ * long heading wraps; and as tall as there is room for under the button, where it scrolls. Each
+ * link has room around its words for the ring drawn inside it, and the list takes the room back
+ * from the panel's padding, so the words stand as far from the panel's edge on every side.
  */
 .demo-outline__nav {
   --demo-outline-room: var(--ws-space-8);

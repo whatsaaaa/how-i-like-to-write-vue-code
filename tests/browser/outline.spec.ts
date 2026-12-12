@@ -55,30 +55,27 @@ const parts = (page: Page) => {
     kindLabel: showcase.locator('.demo-showcase__kind > span').first(),
     title: showcase.getByRole('heading', { level: 1 }),
     body: showcase.locator('.demo-showcase__body'),
-    // the one button that shows at this width: the bar's, or the one after the example
-    button: showcase.getByRole('button', { name: 'Outline' }).filter({ visible: true }),
+    button: showcase.getByRole('button', { name: 'Outline' }),
     list: page.getByRole('dialog', { name: 'Outline' }),
     nav: page.getByRole('navigation', { name: 'Outline' }),
   }
 }
 
 /**
- * Where a heading the outline took the text to stands: how far its words are from the top of what
- * scrolled, and whether that could scroll any further. A heading near the end of the text cannot
+ * Where a heading the outline took the text to stands: how far its words are from the top of the
+ * text half, and whether that could scroll any further. A heading near the end of the text cannot
  * be brought up as far as the others.
  */
 const measureHeading = (id: string) => {
   const heading = document.getElementById(id)
   if (!heading) throw new Error(`no heading has the id ${id}`)
   const text = document.querySelector('.demo-showcase__text')!
-  // the text half scrolls on a wide screen, the page in one column
-  const scroller = getComputedStyle(text).display === 'contents' ? document.documentElement : text
   const style = getComputedStyle(heading)
   const top = heading.getBoundingClientRect().top
   return {
     top,
     words: top + Number.parseFloat(style.borderTopWidth) + Number.parseFloat(style.paddingTop),
-    atEnd: scroller.scrollTop >= scroller.scrollHeight - scroller.clientHeight - 1,
+    atEnd: text.scrollTop >= text.scrollHeight - text.clientHeight - 1,
     focused: document.activeElement === heading,
   }
 }
@@ -102,32 +99,6 @@ async function entries(page: Page) {
     .evaluateAll((links) => links.map((link) => link.getAttribute('href')!.slice(1)))) as string[]
   await page.keyboard.press('Escape')
   return ids
-}
-
-/**
- * Takes the text to each heading in turn through the outline, and checks where each one lands. It
- * opens the outline twelve times, so its test has the longer time of a slow one.
- */
-async function landEachHeading(page: Page, under: () => Promise<number>) {
-  test.slow()
-  const { nav, list } = parts(page)
-  const ids = await entries(page)
-  expect(ids).toHaveLength(12)
-  for (const [index, id] of ids.entries()) {
-    await openList(page)
-    await nav.getByRole('link').nth(index).click()
-    await expect(list).toBeHidden()
-
-    const heading = await page.evaluate(measureHeading, id)
-    expect(heading.focused, `${id} has the focus`).toBe(true)
-    expect(page.url()).toMatch(new RegExp(`#${id}$`))
-    const edge = await under()
-    // never behind the bar: at most a section's rule lies on the bar's own, to the subpixel, as
-    // the text scrolls by whole pixels
-    expect(Math.round(heading.top), `${id} is under the bar`).toBeGreaterThanOrEqual(edge - 1)
-    if (heading.atEnd) expect(heading.words).toBeGreaterThanOrEqual(edge + LANDING - 1)
-    else expect(Math.abs(heading.words - (edge + LANDING)), `${id} lands`).toBeLessThan(1)
-  }
 }
 
 for (const theme of THEMES) {
@@ -227,75 +198,38 @@ for (const theme of THEMES) {
       expect(await text.evaluate((element) => element.scrollTop)).toBe(0)
     })
 
+    // it opens the outline twelve times, so it has the longer time of a slow test
     test('each heading lands under the pinned bar', async ({ page }) => {
+      test.slow()
       await open(page, PATH, theme)
-      const { textBar, stageBar } = parts(page)
+      const { textBar, stageBar, nav, list } = parts(page)
       const stageBefore = await box(stageBar)
       const before = await box(textBar)
-      await landEachHeading(page, async () => {
-        const bar = await box(textBar)
-        return bar.y + bar.height
-      })
+
+      const ids = await entries(page)
+      expect(ids).toHaveLength(12)
+      for (const [index, id] of ids.entries()) {
+        await openList(page)
+        await nav.getByRole('link').nth(index).click()
+        await expect(list).toBeHidden()
+
+        const heading = await page.evaluate(measureHeading, id)
+        expect(heading.focused, `${id} has the focus`).toBe(true)
+        expect(page.url()).toMatch(new RegExp(`#${id}$`))
+        const edge = before.y + before.height
+        // never behind the bar: at most a section's rule lies on the bar's own, to the subpixel, as
+        // the text scrolls by whole pixels
+        expect(Math.round(heading.top), `${id} is under the bar`).toBeGreaterThanOrEqual(edge - 1)
+        if (heading.atEnd) expect(heading.words).toBeGreaterThanOrEqual(edge + LANDING - 1)
+        else expect(Math.abs(heading.words - (edge + LANDING)), `${id} lands`).toBeLessThan(1)
+      }
+
       // the bars stayed where they were, and the page itself did not scroll
       expect(await box(textBar)).toEqual(before)
       expect(await box(stageBar)).toEqual(stageBefore)
       expect(await page.evaluate(() => document.documentElement.scrollTop)).toBe(0)
     })
-
-    test('a link to a heading that had no id lands on it', async ({ page }) => {
-      await page.goto(`${PATH}#orders-by-city`)
-      await expect(page.locator('html')).toHaveClass(theme)
-      await page.evaluate(() => document.fonts.ready)
-      // the heading has its id once the app has taken over
-      await expect(page.locator('#orders-by-city')).toBeAttached()
-      const { textBar } = parts(page)
-      const bar = await box(textBar)
-      const landing = bar.y + bar.height + LANDING
-      await expect
-        .poll(async () =>
-          Math.abs((await page.evaluate(measureHeading, 'orders-by-city')).words - landing),
-        )
-        .toBeLessThan(1)
-    })
   })
-}
-
-for (const { name, viewport, isMobile, hasTouch } of WIDTHS.filter(
-  ({ name }) => name !== 'desktop',
-)) {
-  for (const theme of THEMES) {
-    test.describe(`${name}, ${theme}`, () => {
-      test.use({ viewport, isMobile, hasTouch, colorScheme: theme })
-
-      test('the outline comes after the example, its label and its list on the text edge', async ({
-        page,
-      }) => {
-        await open(page, PATH, theme)
-        const { stage, textBar, title, body, button, list } = parts(page)
-        // not in the line over the example, whose parts hold no control
-        await expect(textBar.getByRole('button', { name: 'Outline' })).toBeHidden()
-
-        const control = await box(button)
-        const example = await box(stage)
-        expect(control.y).toBeGreaterThan(example.y + example.height)
-        expect((await box(body)).y).toBeGreaterThanOrEqual(control.y + control.height)
-        const edge = (await box(title)).x
-        expect(edge).toBe(16)
-        expect((await box(button.locator('[data-slot="label"]'))).x).toBe(edge)
-
-        await openList(page)
-        const panel = await box(list)
-        expect(panel.x).toBe(edge)
-        expect(panel.x + panel.width).toBeLessThanOrEqual(viewport.width - edge)
-      })
-
-      test('each heading lands where a link to it does', async ({ page }) => {
-        await open(page, PATH, theme)
-        // the headings leave room for the bar of the page above them, as on a wide screen
-        await landEachHeading(page, async () => 48)
-      })
-    })
-  }
 }
 
 for (const { name, viewport, isMobile, hasTouch } of WIDTHS) {
@@ -303,19 +237,29 @@ for (const { name, viewport, isMobile, hasTouch } of WIDTHS) {
     test.describe(`${name}, ${theme}`, () => {
       test.use({ viewport, isMobile, hasTouch, colorScheme: theme })
 
-      test('nothing overflows sideways, with the outline closed or open', async ({ page }) => {
-        await open(page, PATH, theme)
-        expect(await page.evaluate(measureOverflow)).toEqual({ scroll: 0, sticking: [] })
+      if (name === 'desktop') {
+        test('nothing overflows sideways, with the outline closed or open', async ({ page }) => {
+          await open(page, PATH, theme)
+          expect(await page.evaluate(measureOverflow)).toEqual({ scroll: 0, sticking: [] })
 
-        const { list } = parts(page)
-        await openList(page)
-        await expect(list).toBeVisible()
-        expect(await page.evaluate(measureOverflow)).toEqual({ scroll: 0, sticking: [] })
-        // the list floats over the page, so the measure above does not see it: it is in the window
-        const panel = await box(list)
-        expect(panel.x).toBeGreaterThanOrEqual(0)
-        expect(panel.x + panel.width).toBeLessThanOrEqual(viewport.width)
-      })
+          const { list } = parts(page)
+          await openList(page)
+          expect(await page.evaluate(measureOverflow)).toEqual({ scroll: 0, sticking: [] })
+          // the list floats over the page, so the measure above does not see it: it is in the window
+          const panel = await box(list)
+          expect(panel.x).toBeGreaterThanOrEqual(0)
+          expect(panel.x + panel.width).toBeLessThanOrEqual(viewport.width)
+        })
+      } else {
+        test('nothing overflows sideways, and one column has no outline', async ({ page }) => {
+          await open(page, PATH, theme)
+          expect(await page.evaluate(measureOverflow)).toEqual({ scroll: 0, sticking: [] })
+          // the bar of the text is a plain line over the example, which holds no control
+          const outline = page.getByRole('button', { name: 'Outline', includeHidden: true })
+          await expect(outline).toHaveCount(1)
+          await expect(outline).toBeHidden()
+        })
+      }
     })
   }
 }

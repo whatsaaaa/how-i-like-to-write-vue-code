@@ -4,7 +4,7 @@
  * its label a word, at sm in a bar and at xs in the row of the files. With `to` it is a link.
  *
  * The last action of its row ends its label on the row's gutter: its box reaches into the gutter
- * by its padding and its border. One that begins its row, `atStart`, starts its label on it.
+ * by its padding and its border.
  */
 withDefaults(
   defineProps<{
@@ -14,10 +14,8 @@ withDefaults(
     to?: string
     /** An icon after the label, as the chevron of a button that opens a list. */
     trailingIcon?: string
-    /** It begins its row, which its label starts on. */
-    atStart?: boolean
   }>(),
-  { size: 'sm', to: undefined, trailingIcon: undefined, atStart: false },
+  { size: 'sm', to: undefined, trailingIcon: undefined },
 )
 
 defineSlots<{
@@ -30,7 +28,6 @@ defineSlots<{
   <UButton
     class="demo-action"
     :data-size="size"
-    :data-at-start="atStart || undefined"
     :label="label"
     :to="to"
     :trailing-icon="trailingIcon"
@@ -53,12 +50,6 @@ defineSlots<{
 
 .demo-action[data-size='xs'] {
   --demo-action-padding: var(--ws-space-10);
-}
-
-.demo-action[data-at-start] {
-  margin-inline-start: calc(
-    -1 * (var(--demo-action-padding) + var(--ws-control-border-width-rest))
-  );
 }
 
 .demo-action:last-child {

@@ -33,8 +33,9 @@ async function pageOf(route: RouteRecordRaw): Promise<Component> {
 
 /**
  * Renders a page at its address, and gives what went wrong while it did: what it threw, what Vue
- * warned of, and what it logged as an error or a warning, such as an example that the stage
- * stopped. A page that renders as it should gives nothing.
+ * warned of, what it logged as an error or a warning, such as an example that the stage stopped,
+ * and a heading of its explanation without an id, which its outline cannot link to. A page that
+ * renders as it should gives nothing.
  */
 async function render(page: Component, path: string) {
   const problems: string[] = []
@@ -53,6 +54,12 @@ async function render(page: Component, path: string) {
       global: { config: { warnHandler: (message) => problems.push(`Warned: ${message}`) } },
     })
     await flushPromises()
+    for (const heading of wrapper.findAll(
+      '[aria-label="Explanation"] h2, [aria-label="Explanation"] h3',
+    )) {
+      if (!heading.element.id)
+        problems.push(`A heading without an id: ${heading.element.outerHTML}`)
+    }
     wrapper.unmount()
   } catch (error) {
     problems.push(`Threw: ${String(error)}`)
@@ -94,6 +101,28 @@ describe('the check of a demo page', () => {
     expect(await render(page, '/')).toContainEqual(
       expect.stringMatching(/^Warned: Missing required prop: "kind"/),
     )
+  })
+
+  it('fails on a heading of the explanation without an id', async () => {
+    const page = defineComponent(
+      () => () =>
+        h(
+          DemoShowcase,
+          { title: 'Unlinked', kind: 'component', sources: [counterTs] },
+          {
+            example: () => h('h2', 'A heading of the example'),
+            default: () => [
+              h('h2', { id: 'linked' }, 'Linked'),
+              h('h3', 'Unlinked'),
+              h('h2', 'Unlinked too'),
+            ],
+          },
+        ),
+    )
+    expect(await render(page, '/')).toEqual([
+      'A heading without an id: <h3>Unlinked</h3>',
+      'A heading without an id: <h2>Unlinked too</h2>',
+    ])
   })
 
   it('fails on an error the page throws', async () => {

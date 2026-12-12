@@ -43,59 +43,30 @@ describe('readDemoOutline', () => {
     ])
   })
 
-  it('keeps the ids the page gave, and gives the others one from their words', () => {
+  it('lists the headings by the ids the page gave them, and leaves the text as it was', () => {
     const text = body(`
-      <h2 id="kept">Four states, one status</h2>
-      <h2>Four states, one <code>status</code></h2>
-      <h3>  Marko Petrović's
+      <h2 id="kept">Four states, one <code>status</code></h2>
+      <h3>Without an id</h3>
+      <h3 id="orders">  Marko Petrović's
         orders  </h3>
-      <h2>Đorđević: 3 chairs!</h2>
-      <h2>…</h2>
+      <h2>Without an id either</h2>
     `)
-    const ids = readDemoOutline(text).flatMap((section) => [
-      section.id,
-      ...section.sections.map((sub) => sub.id),
-    ])
-    expect(ids).toEqual([
-      'kept',
-      'four-states-one-status',
-      'marko-petrovic-s-orders',
-      'đorđevic-3-chairs',
-      'section',
-    ])
-    expect([...text.querySelectorAll('h2, h3')].map((heading) => heading.id)).toEqual([
-      'kept',
-      'four-states-one-status',
-      'marko-petrovic-s-orders',
-      'đorđevic-3-chairs',
-      'section',
-    ])
+    const before = text.innerHTML
     // the words as they read, with the space of the markup taken out
-    expect(readDemoOutline(text)[1]?.sections[0]?.text).toBe("Marko Petrović's orders")
-  })
-
-  it('numbers an id that is taken, in the page or by a heading before it', () => {
-    body('<p id="files">Taken outside the text.</p>')
-    const text = body('<h2>Files</h2><h2>Files</h2><h3>Files</h3><h2 id="files-3">Kept</h2>')
-    expect(readDemoOutline(text).map((section) => section.id)).toEqual([
-      'files-2',
-      'files-4',
-      'files-3',
+    expect(readDemoOutline(text)).toEqual([
+      {
+        id: 'kept',
+        text: 'Four states, one status',
+        sections: [{ id: 'orders', text: "Marko Petrović's orders" }],
+      },
     ])
-    expect(readDemoOutline(text)[1]?.sections).toEqual([{ id: 'files-5', text: 'Files' }])
-  })
-
-  it('gives the same ids every time it reads the same text', () => {
-    const html = '<h2>Getters</h2><h3>Open orders</h3><h2>Getters</h2>'
-    const text = body(html)
-    const first = readDemoOutline(text)
-    text.remove()
-    expect(readDemoOutline(body(html))).toEqual(first)
-    expect(first.map((section) => section.id)).toEqual(['getters', 'getters-2'])
+    expect(text.innerHTML).toBe(before)
   })
 
   it('makes an h3 before the first section a section of its own', () => {
-    const text = body('<h3>First</h3><h3>Second</h3><h2>Section</h2><h3>Sub</h3>')
+    const text = body(
+      '<h3 id="first">First</h3><h3 id="second">Second</h3><h2 id="section">Section</h2><h3 id="sub">Sub</h3>',
+    )
     expect(readDemoOutline(text)).toEqual([
       { id: 'first', text: 'First', sections: [] },
       { id: 'second', text: 'Second', sections: [] },
@@ -108,9 +79,11 @@ describe('the outline of a DemoShowcase', () => {
   /** An explanation of as many sections as given, the second with two sub-sections. */
   const sections = (count: number) => () =>
     Array.from({ length: count }, (_, index) => [
-      h('h2', index === 0 ? { id: 'opening' } : {}, `Section ${index + 1}`),
+      h('h2', { id: `section-${index + 1}` }, `Section ${index + 1}`),
       h('p', 'Text.'),
-      ...(index === 1 ? [h('h3', 'A sub-section'), h('h3', { id: 'kept' }, 'Another')] : []),
+      ...(index === 1
+        ? [h('h3', { id: 'a-sub-section' }, 'A sub-section'), h('h3', { id: 'another' }, 'Another')]
+        : []),
     ]).flat()
 
   async function mount(count: number) {
@@ -124,13 +97,13 @@ describe('the outline of a DemoShowcase', () => {
     return wrapper
   }
 
-  /** The buttons that open the outline: one in the bar, one for the layout in one column. */
+  /** The buttons that open the outline: the one in the bar, where the text has one. */
   const buttons = (wrapper: Awaited<ReturnType<typeof mount>>) =>
     wrapper.findAll('button').filter((button) => button.text() === 'Outline')
 
   it('is there for a text of six sections or more', async () => {
-    expect(buttons(await mount(6))).toHaveLength(2)
-    expect(buttons(await mount(9))).toHaveLength(2)
+    expect(buttons(await mount(6))).toHaveLength(1)
+    expect(buttons(await mount(9))).toHaveLength(1)
   })
 
   it('is not there for a shorter text', async () => {
@@ -138,16 +111,13 @@ describe('the outline of a DemoShowcase', () => {
     expect(buttons(await mount(0))).toHaveLength(0)
   })
 
-  it('stands in the bar of the text, before the tag, and after the head for one column', async () => {
+  it('stands in the bar of the text, before the tag', async () => {
     const wrapper = await mount(6)
-    const [inBar, inRow] = buttons(wrapper)
-    expect(inBar?.element.closest('.demo-showcase__bar--text')).not.toBeNull()
-    expect(inBar?.element.closest('.demo-showcase__outline')?.nextElementSibling).toBe(
+    const [button] = buttons(wrapper)
+    expect(button?.element.closest('.demo-showcase__bar--text')).not.toBeNull()
+    expect(button?.element.closest('.demo-showcase__outline')?.nextElementSibling).toBe(
       wrapper.get('.demo-showcase__kind').element,
     )
-    const row = inRow?.element.closest('.demo-showcase__outline-row')
-    expect(row?.previousElementSibling).toBe(wrapper.get('.demo-showcase__head').element)
-    expect(row?.nextElementSibling).toBe(wrapper.get('.demo-showcase__body').element)
   })
 
   it('opens a navigation named Outline that links to each heading by its id', async () => {
@@ -172,10 +142,10 @@ describe('the outline of a DemoShowcase', () => {
       headings.map((heading) => `#${heading.id}`),
     )
     expect(headings.map((heading) => heading.id)).toEqual([
-      'opening',
+      'section-1',
       'section-2',
       'a-sub-section',
-      'kept',
+      'another',
       'section-3',
       'section-4',
       'section-5',
@@ -187,17 +157,17 @@ describe('the outline of a DemoShowcase', () => {
       [...nav!.querySelectorAll(':scope > ol > li:nth-child(2) > ol a')].map((link) =>
         link.getAttribute('href'),
       ),
-    ).toEqual(['#a-sub-section', '#kept'])
+    ).toEqual(['#a-sub-section', '#another'])
   })
 
   it('follows the text when it changes', async () => {
     const wrapper = await mount(5)
     const text = wrapper.get('.demo-showcase__body').element
     const heading = document.createElement('h2')
+    heading.id = 'a-section-more'
     heading.textContent = 'A section more'
     text.append(heading)
     await flushPromises()
-    expect(buttons(wrapper)).toHaveLength(2)
-    expect(heading.id).toBe('a-section-more')
+    expect(buttons(wrapper)).toHaveLength(1)
   })
 })

@@ -24,7 +24,7 @@ import type { DemoLayout } from './Stage.vue'
  *
  * A long text, of six sections or more, has an outline: a button in the bar of the text that
  * opens a list of its headings and takes the text to the one chosen. In one column, where the bar is
- * a plain line over the example, the button comes after the example, before the text.
+ * a plain line over the example that holds no control, the text has none.
  *
  * On a wide screen it fills the height the page gives it; with none it grows and the page scrolls.
  */
@@ -118,10 +118,7 @@ defineExpose({ reset })
  */
 const OUTLINE_FROM = 6
 
-/**
- * The outline of the text, read from it once it is in the page and again whenever it changes. Its
- * headings are given ids where they have none, so the outline can link to them.
- */
+/** The outline of the text, read from it once it is in the page and again whenever it changes. */
 const body = useTemplateRef<HTMLElement>('body')
 const outline = shallowRef<DemoOutlineSection[]>([])
 const hasOutline = computed(() => outline.value.length >= OUTLINE_FROM)
@@ -133,21 +130,10 @@ watch(
       outline.value = []
       return
     }
-    // The browser looked for the address's heading before the ids given here were there: the
-    // text is taken to it now. A hash that is no heading's, or not even a well-formed one, is left.
-    let target = ''
-    try {
-      target = decodeURIComponent(location.hash.slice(1))
-    } catch {
-      // malformed: it names no heading
-    }
-    const missing = target !== '' && !document.getElementById(target)
     const read = () => {
       outline.value = readDemoOutline(element)
     }
     read()
-    if (missing)
-      document.getElementById(target)?.scrollIntoView({ block: 'start', behavior: 'instant' })
 
     const observer = new MutationObserver(read)
     observer.observe(element, { childList: true, characterData: true, subtree: true })
@@ -157,7 +143,6 @@ watch(
 )
 
 const barEdge = useTemplateRef<HTMLElement>('barEdge')
-const outlineRow = useTemplateRef<HTMLElement>('outlineRow')
 </script>
 
 <template>
@@ -210,11 +195,6 @@ const outlineRow = useTemplateRef<HTMLElement>('outlineRow')
         <h1 :id="`${id}-title`">{{ title }}</h1>
         <p v-if="$slots.lead"><slot name="lead" /></p>
       </header>
-
-      <!-- In one column the bar is a plain line over the example: the outline comes after it. -->
-      <div v-if="hasOutline" ref="outlineRow" class="demo-showcase__outline-row">
-        <DemoOutline :outline="outline" align="start" :anchor="outlineRow ?? undefined" />
-      </div>
 
       <div v-if="$slots.default" ref="body" class="demo-showcase__body ws-prose">
         <slot />
@@ -353,11 +333,6 @@ const outlineRow = useTemplateRef<HTMLElement>('outlineRow')
   height: 0;
 }
 
-/* In one column only, after the example. */
-.demo-showcase__outline-row {
-  display: none;
-}
-
 .demo-showcase__head {
   padding-block: var(--ws-space-40) 0;
 }
@@ -435,17 +410,6 @@ const outlineRow = useTemplateRef<HTMLElement>('outlineRow')
   .demo-showcase__end > :deep(.demo-showcase__outline),
   .demo-showcase__edge {
     display: none;
-  }
-
-  /*
-   * The outline's button opens the text, its label on the text's edge. The row's box starts there,
-   * and so does the list that hangs from it.
-   */
-  .demo-showcase__outline-row {
-    display: flex;
-    order: 4;
-    margin-inline: var(--ws-space-16);
-    padding-block: var(--ws-space-24) 0;
   }
 
   .demo-showcase__head {
