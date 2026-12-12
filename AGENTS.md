@@ -40,5 +40,6 @@ What an agent should know about this project that the code does not say.
 - A demo of a request or a store may give `DemoShowcase` its `scenarios`, the ways its server answers: the first is the usual answer, which every load starts on, and the server plays out `slow`, `empty` and `fails`. Its routes go under `server/api/demos/`: only requests there carry the scenario.
 - Code in the explanation is a `DemoSnippet`, never typed into the template: a whole file, or a region of it marked with `// #region <name>` and `// #endregion` comments (`<!-- #region <name> -->` in a template). A file shown only as a snippet, such as a version to avoid, goes in the demo's `snippets/` folder.
 - A note, a tip, a warning or a danger is a `DemoCallout`, with an optional `title`.
+- Every `h2` and `h3` of the explanation has an `id` of its own, set in the page: the outline of a long text links to it.
 - Two curly braces in running text start an interpolation: put them in `<code v-pre>`.
-- `tests/nuxt/demo-pages.test.ts` renders every page under `/demos/` and fails on an error, a warning of Vue or a region that does not exist.
+- `tests/nuxt/demo-pages.test.ts` renders every page under `/demos/` and fails on an error, a warning of Vue, a region that does not exist or a heading without an id.
