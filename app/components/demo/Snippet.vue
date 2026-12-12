@@ -68,7 +68,7 @@ const html = computed(() => code.value.html.replace(/^<pre\b[^>]*>|<\/pre>$/g, '
     </figcaption>
     <!-- The code scrolls sideways, so the keyboard can reach it, and scroll it. -->
     <!-- eslint-disable-next-line vue/no-v-html -- highlighted at build time, from the project's own files -->
-    <pre class="demo-snippet__code" tabindex="0" v-html="html" />
+    <pre class="demo-snippet__code" data-theme="dark" tabindex="0" v-html="html" />
   </figure>
 </template>
 
@@ -78,7 +78,10 @@ const html = computed(() => code.value.html.replace(/^<pre\b[^>]*>|<\/pre>$/g, '
   overscroll-behavior-x: contain;
 }
 
-/* the ring is drawn inside the code, so the rounded frame around it does not cut it off */
+/*
+ * The ring is drawn inside the code, so the rounded frame around it does not cut it off. The code
+ * is in the dark theme, as it is drawn in both, so the ring reads on it in both.
+ */
 .demo-snippet__code:focus-visible {
   border-radius: 0;
   outline-offset: calc(-1 * var(--ws-border-width-medium));

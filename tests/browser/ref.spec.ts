@@ -219,6 +219,35 @@ for (const { name, viewport, isMobile, hasTouch } of [phone, desktop]) {
   })
 }
 
+test.describe('light, the rings on dark code', () => {
+  test.use({ viewport: desktop.viewport, colorScheme: 'light' })
+
+  test('the caption’s button and the snippet’s code ring themselves in the dark theme’s color', async ({
+    page,
+  }) => {
+    await open(page, PATH, 'light')
+    const { caption } = parts(page)
+    const code = page.getByRole('figure').locator('pre')
+    const dark = await page.evaluate(() => {
+      const probe = document.createElement('div')
+      probe.dataset.theme = 'dark'
+      probe.style.color = 'var(--ws-color-interactive)'
+      document.body.append(probe)
+      const color = getComputedStyle(probe).color
+      probe.remove()
+      return color
+    })
+
+    await caption.focus()
+    for (const part of [caption, code]) {
+      await expect(part).toBeFocused()
+      expect(await part.evaluate((element) => element.matches(':focus-visible'))).toBe(true)
+      expect(await part.evaluate((element) => getComputedStyle(element).outlineColor)).toBe(dark)
+      await page.keyboard.press('Tab')
+    }
+  })
+})
+
 test.describe('desktop, the marked code scrolled sideways', () => {
   test.use({ viewport: desktop.viewport, colorScheme: 'light' })
 
