@@ -1,9 +1,11 @@
-import { readFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { codeTheme } from '@whatsaaaa/design-system/shiki'
 import { codeToHtml } from 'shiki'
-import { describe, expect, it } from 'vitest'
+import vue from '@vitejs/plugin-vue'
+import { createServer, type HotPayload, type UpdatePayload, type ViteDevServer } from 'vite'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { cutRegions, demoSourcePlugin, readSource } from '../modules/demo-source'
 
 const rootDir = fileURLToPath(new URL('..', import.meta.url))
@@ -130,26 +132,66 @@ describe('the ?source import', () => {
       expect(region.html).toBe(await codeToHtml(region.code.trimEnd(), { lang, theme: codeTheme }))
     }
   })
+})
 
-  it('adds the source of a changed file to the modules Vite updates', async () => {
-    const { id } = await importSource('ClickCounter.vue')
-    const plugin = demoSourcePlugin(rootDir)
-    const component = { id: fixture('ClickCounter.vue') }
-    const source = { id }
-    const environment = {
-      moduleGraph: { getModuleById: (moduleId: string) => (moduleId === id ? source : undefined) },
+describe('the ?source import in a Vite dev server', () => {
+  let root: string
+  let server: ViteDevServer
+  const payloads: HotPayload[] = []
+
+  beforeAll(async () => {
+    // A copy of the fixtures to change, inside the project so that Vue resolves from it.
+    await mkdir(join(rootDir, '.cache'), { recursive: true })
+    root = await realpath(await mkdtemp(join(rootDir, '.cache/demo-source-')))
+    await cp(fixtures, root, { recursive: true })
+
+    server = await createServer({
+      root,
+      configFile: false,
+      logLevel: 'silent',
+      cacheDir: join(root, '.vite'),
+      optimizeDeps: { noDiscovery: true },
+      server: { middlewareMode: true, ws: false },
+      plugins: [vue(), demoSourcePlugin(root)],
+    })
+    const { hot } = server.environments.client
+    const send = hot.send.bind(hot)
+    hot.send = (payload: HotPayload) => {
+      payloads.push(payload)
+      send(payload)
     }
-    const update = (file: string) =>
-      plugin.hotUpdate.handler.call(
-        { environment } as never,
-        {
-          file,
-          modules: [component],
-        } as never,
-      )
+  })
 
-    expect(update(fixture('ClickCounter.vue'))).toEqual([component, source])
-    expect(update(fixture('plain.ts'))).toBeUndefined()
+  afterAll(async () => {
+    await server?.close()
+    if (root) await rm(root, { recursive: true, force: true })
+  })
+
+  it('updates what shows the source of a component that is changed', async () => {
+    // ShowsSource.vue runs ClickCounter.vue and shows its source, as a demo page does.
+    await server.transformRequest('/ShowsSource.vue')
+    await server.transformRequest('/ClickCounter.vue')
+    await server.transformRequest('/ClickCounter.vue?source')
+
+    const file = join(root, 'ClickCounter.vue')
+    await writeFile(file, (await readFile(file, 'utf8')).replace('+= 1', '+= 2'))
+    const update = await vi.waitFor(
+      () => {
+        const payload = payloads.find((sent): sent is UpdatePayload => sent.type === 'update')
+        if (!payload) throw new Error('Vite sent no update')
+        return payload
+      },
+      { timeout: 5000 },
+    )
+
+    // The Vue plugin updates the component alone: the source reaches the page only when its own
+    // update is added after the Vue plugin has made its list.
+    expect(update.updates.map(({ path }) => path).toSorted()).toEqual([
+      '/ClickCounter.vue',
+      '/ShowsSource.vue',
+    ])
+    const source = await server.transformRequest('/ClickCounter.vue?source')
+    expect(source?.code).toContain('+= 2')
   })
 })
 

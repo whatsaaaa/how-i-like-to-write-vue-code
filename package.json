@@ -38,6 +38,7 @@
     "@nuxt/test-utils": "^4.4.0",
     "@playwright/test": "^1.65.2",
     "@types/node": "^22.20.7",
+    "@vitejs/plugin-vue": "^6.0.11",
     "@vue/test-utils": "^2.6.0",
     "@whatsaaaa/eslint-config": "^1.0.0",
     "@whatsaaaa/format-config": "^1.0.0",
@@ -54,6 +55,7 @@
     "stylelint-config-standard": "^41.0.0",
     "stylelint-value-no-unknown-custom-properties": "^6.1.1",
     "typescript": "~6.0.3",
+    "vite": "^8.3.8",
     "vitest": "^5.1.0",
     "vue-tsc": "^3.3.14"
   },

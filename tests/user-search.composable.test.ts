@@ -23,7 +23,7 @@ function pending() {
 /** The composable in a scope of its own, as a component's setup would run it. */
 function setup() {
   const scope = effectScope()
-  const search = scope.run(() => useUserSearch({ debounce: 250 }))!
+  const search = scope.run(() => useUserSearch())!
   return { ...search, stop: () => scope.stop() }
 }
 
@@ -160,18 +160,28 @@ describe('useUserSearch', () => {
     expect(users.value).toEqual([ana])
   })
 
-  it('stops its timer and its request with its scope', async () => {
+  it('stops its request with its scope', async () => {
     vi.mocked(fetchUsers).mockReturnValue(pending().promise)
     const { term, stop } = setup()
 
     await type(term, 'ma')
     const signal = vi.mocked(fetchUsers).mock.calls[0]?.[1]
-    term.value = 'mar'
+    expect(signal?.aborted).toBe(false)
+
+    // the term stays as it is: a new term would abort the request too, and hide a scope that does not
+    stop()
+    expect(signal?.aborted).toBe(true)
+  })
+
+  it('stops its timer with its scope', async () => {
+    vi.mocked(fetchUsers).mockReturnValue(pending().promise)
+    const { term, stop } = setup()
+
+    term.value = 'ma'
     await nextTick()
     stop()
     vi.advanceTimersByTime(250)
 
-    expect(signal?.aborted).toBe(true)
-    expect(fetchUsers).toHaveBeenCalledOnce()
+    expect(fetchUsers).not.toHaveBeenCalled()
   })
 })
