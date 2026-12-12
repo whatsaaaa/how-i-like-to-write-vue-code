@@ -40,9 +40,7 @@ export function demoShowcaseProblem(
   if (!paths.includes(source.path))
     return `points at ${source.path}, which is not one of the showcase's files: ${paths.join(', ')}.`
 
-  if (region !== undefined && !Object.hasOwn(source.regions, region)) {
-    const names = Object.keys(source.regions)
-    const known = names.length ? `Its regions: ${names.join(', ')}.` : 'It has no regions.'
-    return `points at the region "${region}" of ${source.path}, which has none of that name. ${known}`
-  }
+  const found = region === undefined ? undefined : demoSourceRegion(source, region)
+  if (typeof found === 'string')
+    return `points at the region "${region}" of ${source.path}, which has none of that name. ${found}`
 }

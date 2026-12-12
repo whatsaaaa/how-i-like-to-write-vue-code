@@ -29,12 +29,9 @@ const code = computed(() => {
   const { source, region } = props
   if (region === undefined) return source
 
-  const shown = Object.hasOwn(source.regions, region) ? source.regions[region] : undefined
-  if (!shown) {
-    const names = Object.keys(source.regions)
-    const known = names.length ? `Its regions: ${names.join(', ')}.` : 'It has no regions.'
-    throw new Error(`${source.path} has no region named "${region}". ${known}`)
-  }
+  const shown = demoSourceRegion(source, region)
+  if (typeof shown === 'string')
+    throw new Error(`${source.path} has no region named "${region}". ${shown}`)
   return shown
 })
 

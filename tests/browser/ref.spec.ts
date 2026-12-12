@@ -201,6 +201,25 @@ for (const { name, viewport, isMobile, hasTouch } of [phone, desktop]) {
       expect(box.y + box.height).toBeLessThanOrEqual(viewport.height)
     })
 
+    test('a ref pressed from the example leaves the file shown before where it was', async ({
+      page,
+    }) => {
+      await open(page, `${PATH}?view=code&file=useUserSearch.ts`, 'dark')
+      const { stage, panel, selectedTab, helper } = parts(page)
+      const left = await panel.evaluate((element) => {
+        element.scrollTo({ top: 300, behavior: 'instant' })
+        return element.scrollTop
+      })
+      expect(left).toBeGreaterThan(0)
+      await stage.getByRole('button', { name: 'Preview' }).click()
+
+      await press(helper, 'mouse')
+      await expect(selectedTab).toHaveText('users.api.ts')
+      await stage.getByRole('tab', { name: 'useUserSearch.ts' }).click()
+      await expect(selectedTab).toHaveText('useUserSearch.ts')
+      await expect.poll(() => panel.evaluate((element) => element.scrollTop)).toBe(left)
+    })
+
     test('the mark goes with another file, and with the example', async ({ page }) => {
       await open(page, PATH, 'dark')
       const { watcher, mark, stage } = parts(page)

@@ -119,8 +119,8 @@ const marked = ref<{ path: string; region: string }>()
 const markedLines = computed(() => {
   const source = props.sources[file.value]
   if (!marked.value || view.value !== 'code' || source?.path !== marked.value.path) return
-  const { region } = marked.value
-  return Object.hasOwn(source.regions, region) ? source.regions[region]?.lines : undefined
+  const region = demoSourceRegion(source, marked.value.region)
+  return typeof region === 'string' ? undefined : region.lines
 })
 
 watch([view, file], () => {

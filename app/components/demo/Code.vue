@@ -48,14 +48,10 @@ const html = computed(() => {
 const panel = useTemplateRef('panel')
 const scrolled = new Map<number, { top: number; left: number }>()
 
-watch(
-  file,
-  (_shown, left) => {
-    if (panel.value)
-      scrolled.set(left, { top: panel.value.scrollTop, left: panel.value.scrollLeft })
-  },
-  { flush: 'pre' },
-)
+function remember() {
+  if (panel.value)
+    scrolled.set(file.value, { top: panel.value.scrollTop, left: panel.value.scrollLeft })
+}
 
 watch(
   file,
@@ -117,6 +113,7 @@ defineExpose({ reveal })
       :role="hasTabs ? 'tabpanel' : 'region'"
       :aria-labelledby="hasTabs ? `${tabId}-${file}` : captionId"
       tabindex="0"
+      @scroll="remember"
     >
       <p v-if="hasTabs" class="demo-code__path">{{ source.path }}</p>
       <!-- eslint-disable-next-line vue/no-v-html -- highlighted at build time, from the project's own files -->
