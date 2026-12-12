@@ -56,6 +56,8 @@ const parts = (page: Page) => {
     title: showcase.getByRole('heading', { level: 1 }),
     body: showcase.locator('.demo-showcase__body'),
     button: showcase.getByRole('button', { name: 'Outline' }),
+    // the button, in the page or only in its markup
+    anyButton: showcase.getByRole('button', { name: 'Outline', includeHidden: true }),
     list: page.getByRole('dialog', { name: 'Outline' }),
     nav: page.getByRole('navigation', { name: 'Outline' }),
   }
@@ -198,6 +200,26 @@ for (const theme of THEMES) {
       expect(await text.evaluate((element) => element.scrollTop)).toBe(0)
     })
 
+    test('an open list goes with the outline when the page drops to one column', async ({
+      page,
+    }) => {
+      await open(page, PATH, theme)
+      const { button, anyButton, list } = parts(page)
+      await openList(page)
+
+      // the tablet, turned from landscape to portrait
+      await page.setViewportSize({ width: 820, height: 1180 })
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      await expect(anyButton).toHaveCount(0)
+      expect(await page.evaluate(measureOverflow)).toEqual({ scroll: 0, sticking: [] })
+
+      // back to two halves: the outline is back, closed
+      await page.setViewportSize(desktop.viewport)
+      await expect(button).toBeVisible()
+      await expect(button).toHaveAttribute('aria-expanded', 'false')
+      await expect(list).toBeHidden()
+    })
+
     // it opens the outline twelve times, so it has the longer time of a slow test
     test('each heading lands under the pinned bar', async ({ page }) => {
       test.slow()
@@ -255,9 +277,7 @@ for (const { name, viewport, isMobile, hasTouch } of WIDTHS) {
           await open(page, PATH, theme)
           expect(await page.evaluate(measureOverflow)).toEqual({ scroll: 0, sticking: [] })
           // the bar of the text is a plain line over the example, which holds no control
-          const outline = page.getByRole('button', { name: 'Outline', includeHidden: true })
-          await expect(outline).toHaveCount(1)
-          await expect(outline).toBeHidden()
+          await expect(parts(page).anyButton).toHaveCount(0)
         })
       }
     })

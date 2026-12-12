@@ -1,6 +1,7 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
-import { afterEach, describe, expect, it } from 'vitest'
+import type { Window as HappyWindow } from 'happy-dom'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { h, nextTick } from 'vue'
 import DemoShowcase from '~/components/demo/Showcase.vue'
 import { readDemoOutline } from '~/utils/demoOutline'
@@ -76,6 +77,12 @@ describe('readDemoOutline', () => {
 })
 
 describe('the outline of a DemoShowcase', () => {
+  // the page has its two halves, whose bar of the text holds the outline
+  beforeEach(() => {
+    const happyWindow = window as unknown as HappyWindow
+    happyWindow.happyDOM.setViewport({ width: 1440, height: 900 })
+  })
+
   /** An explanation of as many sections as given, the second with two sub-sections. */
   const sections = (count: number) => () =>
     Array.from({ length: count }, (_, index) => [
@@ -115,9 +122,7 @@ describe('the outline of a DemoShowcase', () => {
     const wrapper = await mount(6)
     const [button] = buttons(wrapper)
     expect(button?.element.closest('.demo-showcase__bar--text')).not.toBeNull()
-    expect(button?.element.closest('.demo-showcase__outline')?.nextElementSibling).toBe(
-      wrapper.get('.demo-showcase__kind').element,
-    )
+    expect(button?.element.nextElementSibling).toBe(wrapper.get('.demo-showcase__kind').element)
   })
 
   it('opens a navigation named Outline that links to each heading by its id', async () => {

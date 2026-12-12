@@ -118,10 +118,26 @@ defineExpose({ reset })
  */
 const OUTLINE_FROM = 6
 
+/**
+ * Whether the page has its two halves, from 64rem. In one column the bar of the text is a plain
+ * line over the example that holds no control, so the outline, with a list that is open, goes.
+ */
+const twoHalves = shallowRef(false)
+const updateTwoHalves = (query: { matches: boolean }) => {
+  twoHalves.value = query.matches
+}
+let twoHalvesQuery: MediaQueryList | undefined
+onMounted(() => {
+  twoHalvesQuery = matchMedia('(width >= 64rem)')
+  updateTwoHalves(twoHalvesQuery)
+  twoHalvesQuery.addEventListener('change', updateTwoHalves)
+})
+onBeforeUnmount(() => twoHalvesQuery?.removeEventListener('change', updateTwoHalves))
+
 /** The outline of the text, read from it once it is in the page and again whenever it changes. */
 const body = useTemplateRef<HTMLElement>('body')
 const outline = shallowRef<DemoOutlineSection[]>([])
-const hasOutline = computed(() => outline.value.length >= OUTLINE_FROM)
+const hasOutline = computed(() => twoHalves.value && outline.value.length >= OUTLINE_FROM)
 
 watch(
   body,
@@ -179,12 +195,7 @@ const barEdge = useTemplateRef<HTMLElement>('barEdge')
           <span v-for="(segment, index) in segments" :key="index">{{ segment }}</span>
         </p>
         <div class="demo-showcase__end">
-          <DemoOutline
-            v-if="hasOutline"
-            class="demo-showcase__outline"
-            :outline="outline"
-            :anchor="barEdge ?? undefined"
-          />
+          <DemoOutline v-if="hasOutline" :outline="outline" :anchor="barEdge ?? undefined" />
           <UBadge class="demo-showcase__kind" :label="kind" color="neutral" variant="outline" />
         </div>
         <!-- the text's edges at the foot of the bar, which the outline's list hangs from -->
@@ -406,8 +417,7 @@ const barEdge = useTemplateRef<HTMLElement>('barEdge')
     white-space: normal;
   }
 
-  /* The outline is not in the line over the example, whose parts hold no control. */
-  .demo-showcase__end > :deep(.demo-showcase__outline),
+  /* the line over the example has no outline, so nothing hangs from the bar's foot */
   .demo-showcase__edge {
     display: none;
   }
