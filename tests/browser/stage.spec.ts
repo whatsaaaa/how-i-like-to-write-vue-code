@@ -1,6 +1,6 @@
 import { expect, test, type Frame, type Locator, type Page } from '@playwright/test'
 import { colorModeMessage } from '../../shared/utils/color-mode.ts'
-import { THEMES, VIEWPORTS, measureOverflow, open } from './pages.ts'
+import { THEMES, VIEWPORTS, measureOverflow, open, waitForApp } from './pages.ts'
 
 /*
  * The stage of the running example: Reset, the example that stops, the example that loads, how
@@ -63,7 +63,6 @@ const parts = (page: Page) => {
 interface App {
   config: {
     globalProperties: {
-      $nuxt: { isHydrating: boolean }
       $router: { push: (to: string) => Promise<unknown> }
       $colorMode: { preference: string; value: string }
     }
@@ -72,14 +71,6 @@ interface App {
 
 /** The element the app is mounted on, which holds the app once it runs. */
 type Root = Element & { __vue_app__?: App }
-
-/** Waits for the app to have taken the page over, a page of a tab or the page in a frame. */
-const waitForApp = (page: Page | Frame) =>
-  page.waitForFunction(
-    () =>
-      (document.querySelector('#__nuxt') as Root | null)?.__vue_app__?.config.globalProperties.$nuxt
-        .isHydrating === false,
-  )
 
 /** Goes to another page of the app as a link does, in the page, once the app has taken it over. */
 async function navigate(page: Page, path: string) {

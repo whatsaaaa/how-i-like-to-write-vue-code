@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test'
+import { expect, type Frame, type Page } from '@playwright/test'
 
 /** The pages the browser tests open. */
 export const PAGES = [
@@ -15,13 +15,31 @@ export const VIEWPORTS = [
 
 export const THEMES = ['dark', 'light'] as const
 
+/** The element the app is mounted on, which holds the app once it runs. */
+type Root = Element & {
+  __vue_app__?: { config: { globalProperties: { $nuxt: { isHydrating: boolean } } } }
+}
+
+/**
+ * Waits for the app to have taken the page over, a page of a tab or the page in a frame. Until
+ * then the page is the server's HTML, whose buttons do nothing yet: a click there is lost.
+ */
+export const waitForApp = (page: Page | Frame) =>
+  page.waitForFunction(
+    () =>
+      (document.querySelector('#__nuxt') as Root | null)?.__vue_app__?.config.globalProperties.$nuxt
+        .isHydrating === false,
+  )
+
 /**
  * Opens a page in the theme the browser asks for, once the app has taken over and the fonts that
- * set every measure are in.
+ * set every measure are in. The theme's class is no sign of the app: the head script puts it on
+ * before the app runs.
  */
 export async function open(page: Page, path: string, theme: (typeof THEMES)[number]) {
   await page.goto(path)
   await expect(page.locator('html')).toHaveClass(theme)
+  await waitForApp(page)
   await page.evaluate(() => document.fonts.ready)
 }
 
