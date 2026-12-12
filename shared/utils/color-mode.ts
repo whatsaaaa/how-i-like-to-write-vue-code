@@ -38,3 +38,14 @@ export const isColorModeMessage = (data: unknown): data is ColorModeMessage =>
   data.type === COLOR_MODE_MESSAGE &&
   'theme' in data &&
   isColorMode(data.theme)
+
+/** Where the head script of a page in a frame leaves the theme of the page around it it found. */
+export const FRAME_THEME_GLOBAL = '__DEMO_FRAME_THEME__'
+
+/**
+ * The head script of a page in a frame, after the color mode's own: it shows the theme of the page
+ * around it from the first paint, in place of the choice remembered, as the color mode shows one,
+ * and leaves it in FRAME_THEME_GLOBAL for the app. It reads that page itself, which only a page of
+ * the same site may: with any other, or none, it does nothing, and the theme comes as a message.
+ */
+export const frameColorModeScript = `(function(){try{if(self===top)return;var c=parent.document.documentElement.classList,t=c.contains('dark')?'dark':c.contains('light')?'light':'',m=window.__NUXT_COLOR_MODE__;if(!t||!m)return;m.removeColorScheme(m.value);m.addColorScheme(t);m.value=t;window[${JSON.stringify(FRAME_THEME_GLOBAL)}]=t}catch(e){}})()`

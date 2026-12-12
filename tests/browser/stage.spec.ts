@@ -129,8 +129,48 @@ const rememberedIn = async (page: Page) => ({
   cookies: await page.context().cookies(),
 })
 
-/** Waits for a page to be idle, as the color mode does once the app runs to save the choice. */
-const afterIdle = () => new Promise((resolve) => requestIdleCallback(resolve))
+/** What watchFrames() keeps of a page in a frame. */
+interface Watched {
+  /** The classes of its <html> as its body starts: after its head scripts, before the app runs. */
+  firstPaint?: string[]
+  /** What it stored, as [key, value]. */
+  stored: [string, string][]
+}
+
+/** Starts the record of a page in a frame, before any of its scripts, with what it stores. */
+function watchStorage() {
+  if (window.self === window.top) return
+  const watched: Watched = { stored: [] }
+  Object.assign(window, { watched })
+  const { setItem } = Storage.prototype
+  Storage.prototype.setItem = function (key: string, value: string) {
+    watched.stored.push([key, value])
+    setItem.call(this, key, value)
+  }
+}
+
+/** Keeps the theme of a page in a frame as its body starts, once all its head scripts have run. */
+function watchFirstPaint() {
+  const { watched } = window as Window & { watched?: Watched }
+  if (watched) watched.firstPaint = [...document.documentElement.classList]
+}
+
+/**
+ * Has the page FRAMED, in a frame, keep the theme of its first paint and what it stores: its
+ * document comes with a script of the test's first in its <head>, and another first in its <body>.
+ */
+const watchFrames = (page: Page) =>
+  page.route(`**${FRAMED}`, async (route) => {
+    const response = await route.fetch()
+    const body = (await response.text())
+      .replace(/<head[^>]*>/, (head) => `${head}<script>(${watchStorage})()</script>`)
+      .replace(/<body[^>]*>/, (tag) => `${tag}<script>(${watchFirstPaint})()</script>`)
+    await route.fulfill({ response, body })
+  })
+
+/** What watchFrames() kept of the page in a frame. */
+const watchedIn = (page: Frame) =>
+  page.evaluate(() => (window as Window & { watched?: Watched }).watched)
 
 /** Where the color mode remembers the reader's choice. */
 const COLOR_MODE_KEY = 'nuxt-color-mode'
@@ -626,10 +666,10 @@ test.describe('a whole page in a frame', () => {
     page,
   }) => {
     // the reader chose light, and the page around the frame shows dark
+    await watchFrames(page)
     await page.goto(FRAMED)
-    await waitForApp(page)
     // once the color mode has saved the choice it started with, as it does when the page is idle
-    await page.evaluate(afterIdle)
+    await page.waitForFunction((key) => localStorage.getItem(key) !== null, COLOR_MODE_KEY)
     await page.evaluate((key) => localStorage.setItem(key, 'light'), COLOR_MODE_KEY)
     await open(page, WHOLE_PAGE, 'light')
     const { frame, reset, status } = parts(page)
@@ -641,13 +681,19 @@ test.describe('a whole page in a frame', () => {
     const before = await rememberedIn(page)
     expect(before.storage[COLOR_MODE_KEY]).toBe('light')
 
-    // loaded again, it remembers light and shows dark, past the time the color mode saves a choice
+    // loaded again, it remembers light and shows dark from its first paint, past the time the color
+    // mode saves a choice
     await reset.click()
     await expect(status).toHaveText('Example reset')
     await expect(framed.locator('html')).toHaveClass('dark')
     const inFrame = await pageIn(frame)
-    await waitForApp(inFrame)
-    await inFrame.evaluate(afterIdle)
+    const { firstPaint } = (await watchedIn(inFrame))!
+    expect(firstPaint).toContain('dark')
+    expect(firstPaint).not.toContain('light')
+    // the color mode saves the choice it found again once the page is idle, and nothing more
+    await expect
+      .poll(async () => (await watchedIn(inFrame))!.stored)
+      .toEqual([[COLOR_MODE_KEY, 'light']])
     await expect(framed.locator('html')).toHaveClass('dark')
     expect(await preferenceIn(inFrame)).toBe('light')
 

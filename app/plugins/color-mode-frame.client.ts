@@ -4,29 +4,36 @@
  * sends it again whenever it changes. Nothing else changes it, not a message from another window or
  * another site, nor a switch in another tab. A page on its own listens to nothing.
  *
- * The page in the frame shows that theme without choosing it: it forces it, as a page that sets
- * `colorMode` in its meta does, so the reader's choice stays as it is and nothing is remembered.
- * Setting the preference would save it, over the choice the reader last made in another tab.
+ * The page in the frame shows that theme without choosing it: it holds the theme the color mode
+ * shows and leaves the reader's choice alone, so the color mode remembers nothing new. Setting the
+ * choice would save it, over the one the reader last made in another tab.
+ *
+ * Its head script, frameColorModeScript, has shown that page's theme from the first paint already,
+ * when that page could be read, and the app starts from it.
  */
 export default defineNuxtPlugin(() => {
   if (window.self === window.top) return
   const colorMode = useColorMode()
-  let theme: ColorMode | undefined
+  const found: unknown = Reflect.get(window, FRAME_THEME_GLOBAL)
+  const theme = ref(isColorMode(found) ? found : undefined)
 
-  function show() {
-    if (!theme) return
-    colorMode.forced = true
-    // the value the color mode shows, which it puts on <html>; only it may set it, but forced, it
-    // is ours to set, as the color mode does for a page that forces one
-    ;(colorMode as { value: string }).value = theme
-  }
+  /*
+   * The theme the color mode shows, which it puts on <html>. Whatever sets it, the color mode itself
+   * at every page or when the system switches, is undone at once, so what the color mode puts on
+   * <html> once it runs its own watchers is always the theme held. Only the color mode may set the
+   * value; it is set here as the color mode sets it.
+   */
+  watch(
+    [theme, () => colorMode.value],
+    ([held, shown]) => {
+      if (held && shown !== held) (colorMode as { value: string }).value = held
+    },
+    { flush: 'sync', immediate: true },
+  )
 
   window.addEventListener('message', ({ source, origin, data }) => {
     if (source !== window.parent || origin !== location.origin || !isColorModeMessage(data)) return
-    theme = data.theme
-    show()
+    theme.value = data.theme
   })
-  // the color mode takes the reader's choice again at every page, before this sets it back
-  useRouter().afterEach(show)
   window.parent.postMessage(COLOR_MODE_ASK, location.origin)
 })
