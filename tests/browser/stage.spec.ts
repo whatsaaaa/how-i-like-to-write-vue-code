@@ -422,7 +422,6 @@ test.describe('the example loading', () => {
     const { reset, loading, stage } = parts(page)
     const started = stage.locator('.slow-example')
     await expect(started).toBeVisible()
-    await waitForApp(page)
     await forget(page)
 
     await reset.click()
@@ -582,6 +581,7 @@ test.describe('a whole page in a frame', () => {
   test('Reset loads the page again, and keeps the focus', async ({ page }) => {
     await open(page, WHOLE_PAGE, 'dark')
     const { frame, reset, status } = parts(page)
+    await waitForApp(await pageIn(frame))
     const search = frame.contentFrame().getByRole('searchbox')
     await search.fill('ma')
     await frame.evaluate((element: HTMLIFrameElement) => {
@@ -606,6 +606,7 @@ test.describe('a whole page in a frame', () => {
     const { frame } = parts(page)
     const framed = frame.contentFrame()
     await expect(framed.locator('html')).toHaveClass('dark')
+    await waitForApp(await pageIn(frame))
     await framed.getByRole('searchbox').fill('ma')
 
     await switchTheme(page, 'light')
@@ -624,7 +625,7 @@ test.describe('a whole page in a frame', () => {
     const framed = frame.contentFrame()
     await expect(framed.locator('html')).toHaveClass('dark')
     const inFrame = await pageIn(frame)
-    for (const target of [page, inFrame]) await waitForApp(target)
+    await waitForApp(inFrame)
     const before = { page: await preferenceIn(page), frame: await preferenceIn(inFrame) }
     // the browser tells the page in the frame of the other tab's choice: once it has, it is heard
     await inFrame.evaluate(() => {
@@ -638,7 +639,6 @@ test.describe('a whole page in a frame', () => {
 
     const other = await context.newPage()
     await open(other, DEMO, 'dark')
-    await waitForApp(other)
     await switchTheme(other, 'light')
     await expect(other.locator('html')).toHaveClass('light')
     await inFrame.evaluate(() => (window as Window & { told?: Promise<void> }).told)
@@ -665,7 +665,6 @@ test.describe('a whole page in a frame', () => {
     await open(page, WHOLE_PAGE, 'light')
     const { frame, reset, status } = parts(page)
     const framed = frame.contentFrame()
-    await waitForApp(page)
     await showTheme(page, 'dark')
     await expect(page.locator('html')).toHaveClass('dark')
     await expect(framed.locator('html')).toHaveClass('dark')
@@ -706,7 +705,7 @@ test.describe('a whole page in a frame', () => {
     const { frame } = parts(page)
     const framed = frame.contentFrame()
     const inFrame = await pageIn(frame)
-    for (const target of [page, inFrame]) await waitForApp(target)
+    await waitForApp(inFrame)
     const before = await themeIn(inFrame)
     expect(before).toBe('dark')
     const light = colorModeMessage('light')
