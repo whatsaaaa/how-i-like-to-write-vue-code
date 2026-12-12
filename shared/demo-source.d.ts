@@ -13,6 +13,14 @@ interface DemoSourceLines {
 interface DemoSourceRegion {
   /** The region's lines without its indent and without marker lines. */
   code: string
+  /**
+   * The region's language, in the form of the file's `lang`: the file's extension, such as `ts`. A
+   * region of a `.vue` file that is in one block has the block's language instead, as its `lang`
+   * attribute names it, or Vue's default for the block: `js` for a script, `css` for a style and
+   * `html` for the template, which is HTML with Vue's directives and interpolations. A region that
+   * is in no one block, such as one from the script into the template, has `vue`.
+   */
+  lang: string
   /** The code highlighted by Shiki with the design system's code theme. */
   html: string
   /** Where the region is in the file's code, which the Code view marks. */

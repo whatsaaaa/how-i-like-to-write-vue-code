@@ -34,10 +34,16 @@ ul {
 }
 </style>
 
-<style>
+<style lang="scss">
+/* #region item-style */
 li {
   list-style: none;
+
+  &:empty {
+    display: none;
+  }
 }
+/* #endregion item-style */
 
 /* #endregion */
 </style>
