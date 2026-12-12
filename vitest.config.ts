@@ -11,14 +11,7 @@ export default defineConfig({
     projects: [
       { test: { name: 'unit', include: ['tests/*.test.ts'], environment: 'node' } },
       await defineVitestProject({
-        test: {
-          name: 'nuxt',
-          include: ['tests/nuxt/*.test.ts'],
-          environment: 'nuxt',
-          // The first mount of a file loads the app's modules as it goes, which takes from one to
-          // more than five seconds on a cold start: more than Vitest's default of five.
-          testTimeout: 20_000,
-        },
+        test: { name: 'nuxt', include: ['tests/nuxt/*.test.ts'], environment: 'nuxt' },
       }),
     ],
   },
