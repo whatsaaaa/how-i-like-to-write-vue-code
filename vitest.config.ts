@@ -11,7 +11,13 @@ export default defineConfig({
     projects: [
       { test: { name: 'unit', include: ['tests/*.test.ts'], environment: 'node' } },
       await defineVitestProject({
-        test: { name: 'nuxt', include: ['tests/nuxt/*.test.ts'], environment: 'nuxt' },
+        test: {
+          name: 'nuxt',
+          include: ['tests/nuxt/*.test.ts'],
+          environment: 'nuxt',
+          // the app, loaded before a file's tests start
+          setupFiles: ['tests/nuxt/setup.ts'],
+        },
       }),
     ],
   },
