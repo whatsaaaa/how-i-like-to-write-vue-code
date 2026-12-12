@@ -26,15 +26,27 @@ const clickCounterLanguages: Record<string, string> = {
 }
 
 /**
- * The language cutRegions gives each region of a .vue fixture. In GenericList.vue the formatter
- * wrapped the tag of the `<script setup lang="ts">` that holds the props region over five lines,
- * the scripts region starts in one script and ends in the other, and the styles region starts in
- * one style and ends in the other.
+ * The language of each region of ClickCounter.vue as the caption names it: the block's `lang`, or
+ * Vue's default for the block, and `vue` for the counter region, which is in no one block.
  */
-async function vueRegionLanguages(name: string) {
+const clickCounterLangs: Record<string, string> = {
+  counter: 'vue',
+  increment: 'ts',
+  button: 'html',
+  style: 'css',
+}
+
+/**
+ * The language cutRegions gives each region of a .vue fixture: Shiki's, or the one the caption
+ * names. In GenericList.vue the formatter wrapped the tag of the `<script setup lang="ts">` that
+ * holds the props region over five lines, the scripts region starts in one script and ends in the
+ * other, and the styles region starts in one style and ends in the other, a `<style lang="scss">`
+ * that holds the item-style region.
+ */
+async function vueRegionLanguages(name: string, key: 'language' | 'lang' = 'language') {
   const { regions } = cutRegions(await readFile(fixture(name), 'utf8'), 'vue')
 
-  return Object.fromEntries(Object.entries(regions).map(([key, region]) => [key, region.language]))
+  return Object.fromEntries(Object.entries(regions).map(([region, cut]) => [region, cut[key]]))
 }
 
 /** What the ?source import of a fixture gives, through the plugin's two hooks as Vite calls them. */
@@ -132,6 +144,26 @@ describe('the ?source import', () => {
       if (!region) throw new Error(`no region named "${name}"`)
       expect(region.html).toBe(await codeToHtml(region.code.trimEnd(), { lang, theme: codeTheme }))
     }
+  })
+
+  it("names each region's language", async () => {
+    const { source: regions } = await importSource('regions.ts')
+    const { source: clickCounter } = await importSource('ClickCounter.vue')
+    const { source: genericList } = await importSource('GenericList.vue')
+    const langs = (source: DemoSource) =>
+      Object.fromEntries(
+        Object.entries(source.regions).map(([name, region]) => [name, region.lang]),
+      )
+
+    expect(langs(regions)).toEqual({ types: 'ts', log: 'ts', increment: 'ts' })
+    expect(langs(clickCounter)).toEqual(clickCounterLangs)
+    expect(langs(genericList)).toEqual({
+      item: 'ts',
+      props: 'ts',
+      scripts: 'vue',
+      'item-style': 'scss',
+      styles: 'vue',
+    })
   })
 })
 
@@ -290,15 +322,16 @@ describe('cutRegions', () => {
     expect(cutRegions(text, 'vue')).toEqual({
       code: '1\n2\n3',
       regions: {
-        a: { code: '1', language: 'vue', lines: { start: 1, end: 1 } },
-        b: { code: '2', language: 'vue', lines: { start: 2, end: 2 } },
-        c: { code: '3', language: 'vue', lines: { start: 3, end: 3 } },
+        a: { code: '1', lang: 'vue', language: 'vue', lines: { start: 1, end: 1 } },
+        b: { code: '2', lang: 'vue', language: 'vue', lines: { start: 2, end: 2 } },
+        c: { code: '3', lang: 'vue', language: 'vue', lines: { start: 3, end: 3 } },
       },
     })
   })
 
   it("gives a .vue file's region the language of its block", async () => {
     expect(await vueRegionLanguages('ClickCounter.vue')).toEqual(clickCounterLanguages)
+    expect(await vueRegionLanguages('ClickCounter.vue', 'lang')).toEqual(clickCounterLangs)
   })
 
   it('finds the blocks of a .vue file as Vue does', async () => {
@@ -306,7 +339,40 @@ describe('cutRegions', () => {
       item: 'typescript',
       props: 'typescript',
       scripts: 'vue',
+      'item-style': 'text',
       styles: 'vue',
+    })
+    expect(await vueRegionLanguages('GenericList.vue', 'lang')).toEqual({
+      item: 'ts',
+      props: 'ts',
+      scripts: 'vue',
+      'item-style': 'scss',
+      styles: 'vue',
+    })
+  })
+
+  it("gives a .vue file's script and style without a lang Vue's default", () => {
+    const text = [
+      '<script>',
+      '// #region script',
+      'export default {}',
+      '// #endregion',
+      '</script>',
+      '<style>',
+      '/* #region style */',
+      'p {}',
+      '/* #endregion */',
+      '</style>',
+    ].join('\n')
+
+    expect(cutRegions(text, 'vue').regions).toEqual({
+      script: {
+        code: 'export default {}',
+        lang: 'js',
+        language: 'javascript',
+        lines: { start: 2, end: 2 },
+      },
+      style: { code: 'p {}', lang: 'css', language: 'css', lines: { start: 5, end: 5 } },
     })
   })
 
@@ -323,17 +389,22 @@ describe('cutRegions', () => {
       '// #endregion',
     ].join('\n')
 
-    expect(cutRegions(text, 'typescript').regions).toEqual({
-      constructor: { code: '1', language: 'typescript', lines: { start: 1, end: 1 } },
-      toString: { code: '2', language: 'typescript', lines: { start: 2, end: 2 } },
-      hasOwnProperty: { code: '3', language: 'typescript', lines: { start: 3, end: 3 } },
+    expect(cutRegions(text, 'ts').regions).toEqual({
+      constructor: { code: '1', lang: 'ts', language: 'typescript', lines: { start: 1, end: 1 } },
+      toString: { code: '2', lang: 'ts', language: 'typescript', lines: { start: 2, end: 2 } },
+      hasOwnProperty: {
+        code: '3',
+        lang: 'ts',
+        language: 'typescript',
+        lines: { start: 3, end: 3 },
+      },
     })
   })
 
   it('keeps a comment that only mentions a region', () => {
     const text = 'const a = 1 // #region a\n// a #region is folded'
 
-    expect(cutRegions(text, 'typescript')).toEqual({ code: text, regions: {} })
+    expect(cutRegions(text, 'ts')).toEqual({ code: text, regions: {} })
   })
 
   it.each([
@@ -349,7 +420,7 @@ describe('cutRegions', () => {
     ['// #region a\n\n// #endregion', 'Line 1: the region "a" is empty'],
     ['// #region a\nx', 'Line 1: the region "a" has no #endregion'],
   ])('fails on a broken region: %j', (text, message) => {
-    expect(() => cutRegions(text, 'typescript')).toThrow(message)
+    expect(() => cutRegions(text, 'ts')).toThrow(message)
   })
 
   it('names the file when a region is broken', async () => {

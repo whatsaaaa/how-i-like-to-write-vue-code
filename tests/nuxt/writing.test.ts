@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { h } from 'vue'
 import DemoCallout from '~/components/demo/Callout.vue'
 import DemoSnippet from '~/components/demo/Snippet.vue'
+import clickCounterVue from '../fixtures/demo-source/ClickCounter.vue?source'
 import regionsTs from '../fixtures/demo-source/regions.ts?source'
 
 describe('DemoCallout', () => {
@@ -65,6 +66,16 @@ describe('DemoSnippet', () => {
       'regions.ts',
       'ts',
     ])
+  })
+
+  it("names the language of a .vue file's region, and the file's for the whole file", async () => {
+    const caption = async (region?: string) =>
+      (await shown({ source: clickCounterVue, region })).caption
+    expect(await caption()).toEqual(['ClickCounter.vue', 'vue'])
+    expect(await caption('increment')).toEqual(['ClickCounter.vue', 'ts'])
+    expect(await caption('style')).toEqual(['ClickCounter.vue', 'css'])
+    expect(await caption('button')).toEqual(['ClickCounter.vue', 'html'])
+    expect(await caption('counter')).toEqual(['ClickCounter.vue', 'vue'])
   })
 
   it('shows a region alone, without its indent and its marker lines', async () => {

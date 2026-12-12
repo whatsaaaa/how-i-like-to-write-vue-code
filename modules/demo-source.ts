@@ -28,6 +28,9 @@ const languages: Record<string, string> = {
 /** A region's text, before it is highlighted, and where it is in the file as it is shown. */
 interface RegionText {
   code: string
+  /** The region's language as DemoSourceRegion names it, such as `ts` or `css`. */
+  lang: string
+  /** Shiki's language for the region. */
   language: string
   /** Its first and last line in the shown file, without marker lines, counted from 1. */
   lines: DemoSourceLines
@@ -42,14 +45,15 @@ interface RegionText {
  * rest of the file is kept as it is.
  *
  * A region has the file's language, but a region of a Vue file that is in one block has the
- * block's language: the script's, CSS for a style, Vue's template language for the template.
+ * block's: its `lang` as blockLang names it, and Shiki's language as blockLanguage names it.
  *
  * @param text The file's text.
- * @param language Shiki's language for the file.
+ * @param lang The file's extension, such as `ts` or `vue`.
  */
-export function cutRegions(text: string, language: string) {
+export function cutRegions(text: string, lang: string) {
+  const language = languages[lang] ?? 'text'
   const lines = text.split('\n')
-  const blocks = language === 'vue' ? vueBlocks(text) : []
+  const blocks = lang === 'vue' ? vueBlocks(text) : []
   const kept: string[] = []
   const open: { name: string; start: number; first: number; lines: string[] }[] = []
   const regions: Record<string, RegionText> = {}
@@ -96,6 +100,7 @@ export function cutRegions(text: string, language: string) {
     const block = blocks.find(({ start, end }) => start <= region.start + 1 && lineNumber <= end)
     regions[region.name] = {
       code: dedent(region.lines),
+      lang: block?.lang ?? lang,
       language: block?.language ?? language,
       lines: { start: region.first, end: kept.length },
     }
@@ -133,7 +138,7 @@ function dedent(lines: string[]) {
 
 /**
  * The template, script and style blocks of a Vue file, as Vue reads them: the first and last line
- * of each block's content, and Shiki's language for it.
+ * of each block's content, its language and Shiki's language for it.
  */
 function vueBlocks(text: string) {
   const { template, script, scriptSetup, styles } = parse(text).descriptor
@@ -143,18 +148,29 @@ function vueBlocks(text: string) {
     .map((block) => ({
       start: block.loc.start.line,
       end: block.loc.end.line,
+      lang: blockLang(block),
       language: blockLanguage(block),
     }))
 }
 
 /**
- * Shiki's language for a block of a Vue file. A block's `lang` names it as an extension names a
- * file's.
+ * A block's language, as its `lang` attribute names it, which names it as an extension names a
+ * file's. Without one, it is Vue's default for the block: `html` for the template, `js` for a
+ * script and `css` for a style.
+ */
+function blockLang(block: SFCBlock) {
+  if (block.lang) return block.lang
+  if (block.type === 'template') return 'html'
+  return block.type === 'style' ? 'css' : 'js'
+}
+
+/**
+ * Shiki's language for a block of a Vue file. A template in HTML is in Vue's template language,
+ * HTML with Vue's directives and interpolations.
  */
 function blockLanguage(block: SFCBlock) {
-  if (block.lang) return languages[block.lang] ?? 'text'
-  if (block.type === 'template') return 'vue-html'
-  return block.type === 'style' ? 'css' : 'javascript'
+  if (!block.lang && block.type === 'template') return 'vue-html'
+  return languages[blockLang(block)] ?? 'text'
 }
 
 let highlighter: Promise<Highlighter> | undefined
@@ -185,7 +201,7 @@ export async function readSource(file: string, rootDir: string): Promise<DemoSou
 
   let cut: ReturnType<typeof cutRegions>
   try {
-    cut = cutRegions(await readFile(file, 'utf8'), language)
+    cut = cutRegions(await readFile(file, 'utf8'), lang)
   } catch (error) {
     throw new Error(`${file}: ${(error as Error).message}`, { cause: error })
   }
@@ -197,6 +213,7 @@ export async function readSource(file: string, rootDir: string): Promise<DemoSou
   for (const [name, region] of Object.entries(cut.regions)) {
     regions[name] = {
       code: region.code,
+      lang: region.lang,
       html: await highlight(region.code, region.language),
       lines: { start: region.lines.start, end: Math.min(region.lines.end, shownLines) },
     }

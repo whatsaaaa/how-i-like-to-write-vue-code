@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /**
  * A snippet of code in the explanation of a demo: the design system's `ws-code` figure, the file's
- * name and its language as the caption, and the code under it, highlighted when the app was built.
- * It shows a file as a `?source` import gives it, or one named region of it:
+ * name and the language of the code it shows as the caption, and the code under it, highlighted
+ * when the app was built. It shows a file as a `?source` import gives it, or one named region of
+ * it:
  *
  *   <DemoSnippet :source="useUserSearchTs" region="watch" />
  *
@@ -61,7 +62,7 @@ const html = computed(() => code.value.html.replace(/^<pre\b[^>]*>|<\/pre>$/g, '
         {{ source.name }}
       </button>
       <span v-else class="demo-snippet__name">{{ source.name }}</span>
-      <span>{{ source.lang }}</span>
+      <span>{{ code.lang }}</span>
     </figcaption>
     <!-- The code scrolls sideways, so the keyboard can reach it, and scroll it. -->
     <!-- eslint-disable-next-line vue/no-v-html -- highlighted at build time, from the project's own files -->
