@@ -67,8 +67,9 @@ useSeoMeta({
     <p>
       Everything the search knows is in three refs: <code>term</code>, <code>users</code> and
       <code>status</code>. The component binds the field to <code>term</code> and reads the other
-      two. A watcher on <code>term</code> is the only place that starts a request, so there is one
-      way in and nothing to keep in step:
+      two.
+      <DemoRef :source="useUserSearchTs" region="watch">A watcher on <code>term</code></DemoRef>
+      is the only place that starts a request, so there is one way in and nothing to keep in step:
     </p>
     <DemoSnippet :source="useUserSearchTs" region="watch" />
     <p>
@@ -79,9 +80,10 @@ useSeoMeta({
     <h2 id="one-request-at-a-time">One request at a time</h2>
     <p>
       A new term aborts the request still on its way with an <code>AbortController</code>, and the
-      request helper in <code>users.api.ts</code> passes the signal on to <code>$fetch</code>. The
-      answer on screen goes at the same keystroke, so the list never shows an answer under a term it
-      was not for, and a request that was aborted does not count as failed.
+      <DemoRef :source="usersApiTs">request helper</DemoRef> in <code>users.api.ts</code> passes the
+      signal on to <code>$fetch</code>. The answer on screen goes at the same keystroke, so the list
+      never shows an answer under a term it was not for, and a request that was aborted does not
+      count as failed.
     </p>
     <DemoCallout kind="tip" title="Try it">
       <p>

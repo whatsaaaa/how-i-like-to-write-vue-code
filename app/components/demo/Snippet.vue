@@ -12,6 +12,11 @@
  * that renders every demo page rather than showing nothing.
  *
  * A long line is not wrapped: the code scrolls sideways in its frame.
+ *
+ * In a showcase whose files it is one of, the file's name in the caption is a button that does
+ * what a DemoRef does: it shows the file in the Code view with the snippet's region marked, or at
+ * its start for a whole file. A snippet of a file the showcase does not run, such as a version to
+ * avoid, has a plain caption.
  */
 const props = defineProps<{
   /** The file, as its `?source` import gives it. */
@@ -33,6 +38,13 @@ const code = computed(() => {
   return shown
 })
 
+const showcase = useDemoShowcase()
+const pointsAtCode = computed(() => !demoShowcaseProblem(showcase, props.source, props.region))
+
+function show() {
+  if (showcase && pointsAtCode.value) void showcase.show(props.source, props.region)
+}
+
 // The highlighted code without Shiki's <pre> around it: the figure draws its own, with the
 // system's padding and background instead of the inline colors of the theme.
 const html = computed(() => code.value.html.replace(/^<pre\b[^>]*>|<\/pre>$/g, ''))
@@ -41,7 +53,17 @@ const html = computed(() => code.value.html.replace(/^<pre\b[^>]*>|<\/pre>$/g, '
 <template>
   <figure class="ws-code demo-snippet">
     <figcaption>
-      <span class="demo-snippet__name">{{ source.name }}</span>
+      <button
+        v-if="pointsAtCode"
+        type="button"
+        class="demo-snippet__name demo-snippet__show"
+        data-theme="dark"
+        :aria-describedby="showcase?.hint"
+        @click="show"
+      >
+        {{ source.name }}
+      </button>
+      <span v-else class="demo-snippet__name">{{ source.name }}</span>
       <span>{{ source.lang }}</span>
     </figcaption>
     <!-- The code scrolls sideways, so the keyboard can reach it, and scroll it. -->
@@ -68,5 +90,35 @@ const html = computed(() => code.value.html.replace(/^<pre\b[^>]*>|<\/pre>$/g, '
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/*
+ * The name that shows the file in the code looks as the caption does, over the caption's whole
+ * height, and is marked as a control under the pointer. It is in the dark theme, as the code is,
+ * so its ring reads on the caption in both themes. The ring is drawn inside it, as the frame cuts
+ * off what is outside, with room around the name that leaves the name where it was.
+ */
+.demo-snippet__show {
+  align-self: stretch;
+  margin: 0 calc(-1 * var(--ws-space-6));
+  padding: 0 var(--ws-space-6);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.demo-snippet__show:hover {
+  color: var(--ws-code-text);
+  text-decoration: underline;
+  text-decoration-thickness: var(--ws-border-width-thin);
+  text-underline-offset: 0.2em;
+}
+
+.demo-snippet__show:focus-visible {
+  border-radius: 0;
+  outline-offset: calc(-1 * var(--ws-border-width-medium));
 }
 </style>
