@@ -12,8 +12,10 @@ withDefaults(
     size?: 'sm' | 'xs'
     /** The address it leads to, which makes it a link. */
     to?: string
+    /** An icon after the label, as the chevron of a button that opens a list. */
+    trailingIcon?: string
   }>(),
-  { size: 'sm', to: undefined },
+  { size: 'sm', to: undefined, trailingIcon: undefined },
 )
 
 defineSlots<{
@@ -28,6 +30,7 @@ defineSlots<{
     :data-size="size"
     :label="label"
     :to="to"
+    :trailing-icon="trailingIcon"
     color="neutral"
     variant="ghost"
     :size="size"

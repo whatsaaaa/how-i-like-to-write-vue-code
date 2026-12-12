@@ -4,6 +4,7 @@ export type DemoKind = 'component' | 'page' | 'composable' | 'store' | 'request'
 </script>
 
 <script setup lang="ts">
+import type { DemoOutlineSection } from '~/utils/demoOutline'
 import type { DemoScenario } from './ScenarioBar.vue'
 import type { DemoLayout } from './Stage.vue'
 
@@ -23,6 +24,10 @@ import type { DemoLayout } from './Stage.vue'
  * A demo with `scenarios` has a bar at the foot of its example where the reader picks how the
  * demo's server answers, as Slow or Fails, to call up each state of the example. The demo opens on
  * the first, Reset keeps the one chosen, and the example is handed it as its slot's `scenario`.
+ *
+ * A long text, of six sections or more, has an outline: a button in the bar of the text that
+ * opens a list of its headings and takes the text to the one chosen. In one column, where the bar is
+ * a plain line over the example that holds no control, the text has none.
  *
  * On a wide screen it fills the height the page gives it; with none it grows and the page scrolls.
  */
@@ -144,6 +149,46 @@ provideDemoShowcase({
 })
 
 defineExpose({ reset })
+
+/**
+ * How many sections, h2s, a text has before it is long enough to need an outline: with five or
+ * fewer, scrolling finds a heading as fast.
+ */
+const OUTLINE_FROM = 6
+
+/**
+ * Whether the page has its two halves, from 64rem. In one column the bar of the text is a plain
+ * line over the example that holds no control, so the outline, with a list that is open, goes.
+ */
+const twoHalves = shallowRef(false)
+const updateTwoHalves = (query: { matches: boolean }) => {
+  twoHalves.value = query.matches
+}
+let twoHalvesQuery: MediaQueryList | undefined
+onMounted(() => {
+  twoHalvesQuery = matchMedia('(width >= 64rem)')
+  updateTwoHalves(twoHalvesQuery)
+  twoHalvesQuery.addEventListener('change', updateTwoHalves)
+})
+onBeforeUnmount(() => twoHalvesQuery?.removeEventListener('change', updateTwoHalves))
+
+/**
+ * The outline of the text, read from it once it is in the page: its headings are in the page's
+ * template, so they are there with it.
+ */
+const body = useTemplateRef<HTMLElement>('body')
+const outline = shallowRef<DemoOutlineSection[]>([])
+const hasOutline = computed(() => twoHalves.value && outline.value.length >= OUTLINE_FROM)
+
+watch(
+  body,
+  (element) => {
+    outline.value = element ? readDemoOutline(element) : []
+  },
+  { flush: 'post' },
+)
+
+const barEdge = useTemplateRef<HTMLElement>('barEdge')
 </script>
 
 <template>
@@ -188,7 +233,12 @@ defineExpose({ reset })
         <p class="ws-crumb demo-showcase__path">
           <span v-for="(segment, index) in segments" :key="index">{{ segment }}</span>
         </p>
-        <UBadge class="demo-showcase__kind" :label="kind" color="neutral" variant="outline" />
+        <div class="demo-showcase__end">
+          <DemoOutline v-if="hasOutline" :outline="outline" :anchor="barEdge ?? undefined" />
+          <UBadge class="demo-showcase__kind" :label="kind" color="neutral" variant="outline" />
+        </div>
+        <!-- the text's edges at the foot of the bar, which the outline's list hangs from -->
+        <span ref="barEdge" class="demo-showcase__edge" aria-hidden="true" />
       </div>
 
       <header class="demo-showcase__head ws-prose">
@@ -196,7 +246,7 @@ defineExpose({ reset })
         <p v-if="$slots.lead"><slot name="lead" /></p>
       </header>
 
-      <div v-if="$slots.default" class="demo-showcase__body ws-prose">
+      <div v-if="$slots.default" ref="body" class="demo-showcase__body ws-prose">
         <slot />
       </div>
     </div>
@@ -316,9 +366,21 @@ defineExpose({ reset })
   white-space: nowrap;
 }
 
-.demo-showcase__kind {
+/* The end of the bar: the outline's button, where the text has one, and the tag. */
+.demo-showcase__end {
+  display: flex;
   flex: none;
+  align-items: center;
+  gap: var(--ws-space-12);
   margin-inline-start: auto;
+}
+
+/* The foot of the bar between the text's edges, the line the outline's list hangs from. */
+.demo-showcase__edge {
+  position: absolute;
+  inset-inline: var(--demo-showcase-text-gutter) var(--demo-showcase-text-end);
+  bottom: calc(-1 * var(--ws-border-width-thin));
+  height: 0;
 }
 
 .demo-showcase__head {
@@ -335,14 +397,37 @@ defineExpose({ reset })
   letter-spacing: var(--ws-text-h1-compact-letter-spacing);
 }
 
+/*
+ * A heading a link lands on stands under the pinned bar, its words 24 px under the bar's rule: a
+ * section's own rule lies on the bar's, and a sub-section, which has none, keeps the same room.
+ */
 .demo-showcase__body :deep(h2) {
   font: var(--ws-text-h2-compact);
   letter-spacing: var(--ws-text-h2-compact-letter-spacing);
+  scroll-margin-top: calc(var(--demo-showcase-bar) - var(--ws-border-width-thin));
 }
 
-/* a heading a link lands on is not hidden under the pinned bar */
-.demo-showcase__body :deep(:is(h2, h3, h4)) {
-  scroll-margin-top: var(--demo-showcase-bar);
+.demo-showcase__body :deep(:is(h3, h4)) {
+  scroll-margin-top: calc(var(--demo-showcase-bar) + var(--ws-space-24));
+}
+
+/*
+ * A section the outline focuses lies with its rule on the bar's, which would hide the top of the
+ * system's ring: its ring is drawn inside it at the top, under its rule, and as the system draws
+ * it on the other sides, clear of its words. Its rule stays straight.
+ */
+.demo-showcase__body :deep(h2:focus-visible) {
+  border-radius: 0;
+  outline: none;
+}
+
+.demo-showcase__body :deep(h2:focus-visible)::after {
+  position: absolute;
+  inset: var(--ws-border-width-medium) -3px -3px;
+  border-radius: var(--ws-radius-sm);
+  outline: var(--ws-border-width-medium) solid var(--ws-color-interactive);
+  content: '';
+  pointer-events: none;
 }
 
 @container demo-showcase-text (width < 36rem) {
@@ -390,6 +475,11 @@ defineExpose({ reset })
     white-space: normal;
   }
 
+  /* the line over the example has no outline, so nothing hangs from the bar's foot */
+  .demo-showcase__edge {
+    display: none;
+  }
+
   .demo-showcase__head {
     order: 2;
     padding-block: var(--ws-space-12) var(--ws-space-24);
@@ -407,10 +497,14 @@ defineExpose({ reset })
     padding-block: var(--ws-space-32) var(--ws-space-48);
   }
 
-  /* a section that opens the text has the example's edge over it already */
+  /*
+   * A section that opens the text has the example's edge over it already. Without a rule of its
+   * own, a link lands it as it lands a sub-section.
+   */
   .demo-showcase__body > :deep(h2:first-child) {
     padding-top: 0;
     border-top: 0;
+    scroll-margin-top: calc(var(--demo-showcase-bar) + var(--ws-space-24));
   }
 
   .demo-showcase__body > :deep(h2:first-child)::before {
