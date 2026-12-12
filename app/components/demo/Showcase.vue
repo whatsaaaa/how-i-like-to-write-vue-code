@@ -134,26 +134,18 @@ onMounted(() => {
 })
 onBeforeUnmount(() => twoHalvesQuery?.removeEventListener('change', updateTwoHalves))
 
-/** The outline of the text, read from it once it is in the page and again whenever it changes. */
+/**
+ * The outline of the text, read from it once it is in the page: its headings are in the page's
+ * template, so they are there with it.
+ */
 const body = useTemplateRef<HTMLElement>('body')
 const outline = shallowRef<DemoOutlineSection[]>([])
 const hasOutline = computed(() => twoHalves.value && outline.value.length >= OUTLINE_FROM)
 
 watch(
   body,
-  (element, _, onCleanup) => {
-    if (!element) {
-      outline.value = []
-      return
-    }
-    const read = () => {
-      outline.value = readDemoOutline(element)
-    }
-    read()
-
-    const observer = new MutationObserver(read)
-    observer.observe(element, { childList: true, characterData: true, subtree: true })
-    onCleanup(() => observer.disconnect())
+  (element) => {
+    outline.value = element ? readDemoOutline(element) : []
   },
   { flush: 'post' },
 )
@@ -370,6 +362,25 @@ const barEdge = useTemplateRef<HTMLElement>('barEdge')
 
 .demo-showcase__body :deep(:is(h3, h4)) {
   scroll-margin-top: calc(var(--demo-showcase-bar) + var(--ws-space-24));
+}
+
+/*
+ * A section the outline focuses lies with its rule on the bar's, which would hide the top of the
+ * system's ring: its ring is drawn inside it at the top, under its rule, and as the system draws
+ * it on the other sides, clear of its words. Its rule stays straight.
+ */
+.demo-showcase__body :deep(h2:focus-visible) {
+  border-radius: 0;
+  outline: none;
+}
+
+.demo-showcase__body :deep(h2:focus-visible)::after {
+  position: absolute;
+  inset: var(--ws-border-width-medium) -3px -3px;
+  border-radius: var(--ws-radius-sm);
+  outline: var(--ws-border-width-medium) solid var(--ws-color-interactive);
+  content: '';
+  pointer-events: none;
 }
 
 @container demo-showcase-text (width < 36rem) {

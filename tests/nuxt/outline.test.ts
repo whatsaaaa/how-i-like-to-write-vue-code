@@ -164,15 +164,4 @@ describe('the outline of a DemoShowcase', () => {
       ),
     ).toEqual(['#a-sub-section', '#another'])
   })
-
-  it('follows the text when it changes', async () => {
-    const wrapper = await mount(5)
-    const text = wrapper.get('.demo-showcase__body').element
-    const heading = document.createElement('h2')
-    heading.id = 'a-section-more'
-    heading.textContent = 'A section more'
-    text.append(heading)
-    await flushPromises()
-    expect(buttons(wrapper)).toHaveLength(1)
-  })
 })

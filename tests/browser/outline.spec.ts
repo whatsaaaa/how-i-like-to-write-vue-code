@@ -82,6 +82,40 @@ const measureHeading = (id: string) => {
   }
 }
 
+/**
+ * Whether the top of a heading's ring shows on screen, between the bar and the heading's words: a
+ * row of pixels in the ring's color, across the heading. What the bar covers does not show.
+ */
+async function ringTopShows(page: Page, id: string, below: number) {
+  const heading = await box(page.locator(`#${id}`))
+  const { words } = await page.evaluate(measureHeading, id)
+  const shot = await page.screenshot({
+    clip: { x: heading.x, y: below, width: heading.width, height: words - below },
+  })
+  return page.evaluate(async (png) => {
+    const image = await createImageBitmap(
+      await (await fetch(`data:image/png;base64,${png}`)).blob(),
+    )
+    const context = new OffscreenCanvas(image.width, image.height).getContext('2d')!
+    // the ring's color, as the canvas paints it
+    context.fillStyle = getComputedStyle(document.documentElement).getPropertyValue(
+      '--ws-color-interactive',
+    )
+    context.fillRect(0, 0, 1, 1)
+    const ring = context.getImageData(0, 0, 1, 1).data.slice(0, 3)
+    context.drawImage(image, 0, 0)
+    const { data } = context.getImageData(0, 0, image.width, image.height)
+    const isRing = (pixel: number) =>
+      ring.every((value, channel) => Math.abs(data[pixel * 4 + channel]! - value) < 12)
+    for (let y = 0; y < image.height; y += 1) {
+      let count = 0
+      for (let x = 0; x < image.width; x += 1) if (isRing(y * image.width + x)) count += 1
+      if (count >= image.width * 0.9) return true
+    }
+    return false
+  }, shot.toString('base64'))
+}
+
 /** Opens the outline with a press on its button, and waits until the list has come in. */
 async function openList(page: Page) {
   const { button, list } = parts(page)
@@ -149,7 +183,8 @@ for (const theme of THEMES) {
       page,
     }) => {
       await open(page, PATH, theme)
-      const { text, button, nav, list } = parts(page)
+      const { text, textBar, button, nav, list } = parts(page)
+      const bar = await box(textBar)
 
       // the first stop in the text half, after the half itself
       await text.focus()
@@ -184,9 +219,21 @@ for (const theme of THEMES) {
       await expect(list).toBeHidden()
       await expect(page.locator('#open-orders')).toBeFocused()
       expect(page.url()).toMatch(/#open-orders$/)
+      // its whole ring shows, under the bar
+      expect(await ringTopShows(page, 'open-orders', bar.y + bar.height)).toBe(true)
 
       // the heading takes the focus from the outline only: it is not a stop of the Tab key
       await expect(page.locator('#open-orders')).toHaveAttribute('tabindex', '-1')
+
+      // a section, whose rule lies on the bar's, shows its whole ring under the bar as well
+      await button.focus()
+      await page.keyboard.press('Enter')
+      await expect(links.first()).toBeFocused()
+      for (let step = 0; step < 4; step += 1) await page.keyboard.press('Tab')
+      await expect(links.nth(4)).toHaveText('Actions')
+      await page.keyboard.press('Enter')
+      await expect(page.locator('#actions')).toBeFocused()
+      expect(await ringTopShows(page, 'actions', bar.y + bar.height)).toBe(true)
     })
 
     test('a press outside closes it, and the focus goes where the press was', async ({ page }) => {
