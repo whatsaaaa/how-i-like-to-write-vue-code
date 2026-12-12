@@ -6,19 +6,28 @@ const COLOR_MODE_MESSAGE = 'demo:color-mode'
  */
 export const COLOR_MODE_ASK = 'demo:color-mode?'
 
+/** The themes a page shows, whatever the reader chose: light or dark. */
+export const COLOR_MODES = ['light', 'dark'] as const
+
+export type ColorMode = (typeof COLOR_MODES)[number]
+
 /**
- * What the page around a frame sends the page in it, so it takes the theme the reader chose there:
- * the color mode's preference, `system`, `light` or `dark`.
+ * What the page around a frame sends the page in it, so it shows the theme shown there: the theme
+ * itself, `light` or `dark`, never the reader's choice, which only the page around it remembers.
  */
 export interface ColorModeMessage {
   type: typeof COLOR_MODE_MESSAGE
-  preference: string
+  theme: ColorMode
 }
 
-/** The message that gives the page in a frame the preference given. */
-export const colorModeMessage = (preference: string): ColorModeMessage => ({
+/** Whether a color mode's value is a theme a page shows. */
+export const isColorMode = (value: unknown): value is ColorMode =>
+  COLOR_MODES.includes(value as ColorMode)
+
+/** The message that gives the page in a frame the theme given. */
+export const colorModeMessage = (theme: ColorMode): ColorModeMessage => ({
   type: COLOR_MODE_MESSAGE,
-  preference,
+  theme,
 })
 
 /** Whether what a window was sent is a ColorModeMessage. */
@@ -27,5 +36,5 @@ export const isColorModeMessage = (data: unknown): data is ColorModeMessage =>
   data !== null &&
   'type' in data &&
   data.type === COLOR_MODE_MESSAGE &&
-  'preference' in data &&
-  typeof data.preference === 'string'
+  'theme' in data &&
+  isColorMode(data.theme)

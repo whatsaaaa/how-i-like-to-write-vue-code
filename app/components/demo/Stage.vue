@@ -18,7 +18,7 @@ export type DemoLayout = 'top' | 'center' | 'fill'
  * - reset() starts the example again from nothing.
  *
  * With `frame` it shows a whole page, the route at that address, in a frame that fills the panel.
- * The page in it takes the theme of the page around it, and follows it.
+ * The page in it takes the theme of the page around it, and follows it, without remembering it.
  */
 withDefaults(
   defineProps<{
@@ -95,21 +95,20 @@ watch(example, (element, _, onCleanup) => {
 })
 
 /*
- * The page in the frame takes the theme the reader chose here, and follows it: the stage sends it
- * once it is in the page, again whenever it changes, and whenever the page in the frame asks, as
- * it does once it starts listening.
+ * The page in the frame takes the theme shown here, light or dark, and follows it: the stage sends
+ * it once it is in the page, again whenever it changes, and whenever the page in the frame asks, as
+ * it does once it starts listening. It sends the theme, not the reader's choice, which only this
+ * page remembers: the page in the frame shows it without remembering it.
  */
 const colorMode = useColorMode()
 const framedPage = useTemplateRef('framedPage')
 
 function sendColorMode() {
-  framedPage.value?.contentWindow?.postMessage(
-    colorModeMessage(colorMode.preference),
-    location.origin,
-  )
+  if (!isColorMode(colorMode.value)) return
+  framedPage.value?.contentWindow?.postMessage(colorModeMessage(colorMode.value), location.origin)
 }
 
-watch([framedPage, () => colorMode.preference], sendColorMode)
+watch([framedPage, () => colorMode.value], sendColorMode)
 
 function answer({ source, origin, data }: MessageEvent) {
   const asked = data === COLOR_MODE_ASK && origin === location.origin

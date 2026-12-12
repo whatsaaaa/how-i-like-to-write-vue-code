@@ -65,7 +65,7 @@ interface App {
     globalProperties: {
       $nuxt: { isHydrating: boolean }
       $router: { push: (to: string) => Promise<unknown> }
-      $colorMode: { preference: string }
+      $colorMode: { preference: string; value: string }
     }
   }
 }
@@ -104,6 +104,36 @@ const preferenceIn = (page: Page | Frame) =>
       (document.querySelector('#__nuxt') as Root).__vue_app__!.config.globalProperties.$colorMode
         .preference,
   )
+
+/**
+ * Shows a theme in the page as the color mode does when the reader's choice follows the system and
+ * the system switches: the page shows it, and remembers nothing.
+ */
+const showTheme = (page: Page, theme: string) =>
+  page.evaluate((to) => {
+    const app = (document.querySelector('#__nuxt') as Root).__vue_app__!
+    app.config.globalProperties.$colorMode.value = to
+  }, theme)
+
+/** The theme a page shows, as the color mode of the app in it holds it. */
+const themeIn = (page: Page | Frame) =>
+  page.evaluate(
+    () =>
+      (document.querySelector('#__nuxt') as Root).__vue_app__!.config.globalProperties.$colorMode
+        .value,
+  )
+
+/** What the site remembers in the browser: all it stores in a tab, and its cookies. */
+const rememberedIn = async (page: Page) => ({
+  storage: await page.evaluate(() => ({ ...localStorage })),
+  cookies: await page.context().cookies(),
+})
+
+/** Waits for a page to be idle, as the color mode does once the app runs to save the choice. */
+const afterIdle = () => new Promise((resolve) => requestIdleCallback(resolve))
+
+/** Where the color mode remembers the reader's choice. */
+const COLOR_MODE_KEY = 'nuxt-color-mode'
 
 /** The page in the frame the locator finds. */
 const pageIn = async (frame: Locator) => (await (await frame.elementHandle())!.contentFrame())!
@@ -585,11 +615,53 @@ test.describe('a whole page in a frame', () => {
     await expect(page.locator('html')).toHaveClass('dark')
     await expect(framed.locator('html')).toHaveClass('dark')
 
-    // loaded again, it finds the other tab's choice remembered, and takes the page's
+    // loaded again, it finds the other tab's choice remembered, and shows the page's theme instead
     await reset.click()
     await expect(status).toHaveText('Example reset')
     await expect(framed.locator('html')).toHaveClass('dark')
-    expect(await preferenceIn(await pageIn(frame))).toBe(before.page)
+    expect(await preferenceIn(await pageIn(frame))).toBe('light')
+  })
+
+  test('shows the theme of the page around it without remembering it, as it loads, is reset and follows', async ({
+    page,
+  }) => {
+    // the reader chose light, and the page around the frame shows dark
+    await page.goto(FRAMED)
+    await waitForApp(page)
+    // once the color mode has saved the choice it started with, as it does when the page is idle
+    await page.evaluate(afterIdle)
+    await page.evaluate((key) => localStorage.setItem(key, 'light'), COLOR_MODE_KEY)
+    await open(page, WHOLE_PAGE, 'light')
+    const { frame, reset, status } = parts(page)
+    const framed = frame.contentFrame()
+    await waitForApp(page)
+    await showTheme(page, 'dark')
+    await expect(page.locator('html')).toHaveClass('dark')
+    await expect(framed.locator('html')).toHaveClass('dark')
+    const before = await rememberedIn(page)
+    expect(before.storage[COLOR_MODE_KEY]).toBe('light')
+
+    // loaded again, it remembers light and shows dark, past the time the color mode saves a choice
+    await reset.click()
+    await expect(status).toHaveText('Example reset')
+    await expect(framed.locator('html')).toHaveClass('dark')
+    const inFrame = await pageIn(frame)
+    await waitForApp(inFrame)
+    await inFrame.evaluate(afterIdle)
+    await expect(framed.locator('html')).toHaveClass('dark')
+    expect(await preferenceIn(inFrame)).toBe('light')
+
+    // and it follows the page around it both ways
+    await showTheme(page, 'light')
+    await expect(framed.locator('html')).toHaveClass('light')
+    await expect(framed.locator('html')).not.toHaveClass('dark')
+    await showTheme(page, 'dark')
+    await expect(framed.locator('html')).toHaveClass('dark')
+    await expect(framed.locator('html')).not.toHaveClass('light')
+    expect(await themeIn(inFrame)).toBe('dark')
+
+    expect(await rememberedIn(page)).toEqual(before)
+    expect(await inFrame.evaluate(() => ({ ...localStorage }))).toEqual(before.storage)
   })
 
   test('takes a theme only from the page around it, in the shape it sends', async ({ page }) => {
@@ -598,7 +670,8 @@ test.describe('a whole page in a frame', () => {
     const framed = frame.contentFrame()
     const inFrame = await pageIn(frame)
     for (const target of [page, inFrame]) await waitForApp(target)
-    const before = await preferenceIn(inFrame)
+    const before = await themeIn(inFrame)
+    expect(before).toBe('dark')
     const light = colorModeMessage('light')
 
     // from the page in the frame itself
@@ -611,18 +684,20 @@ test.describe('a whole page in a frame', () => {
       { light, last: LAST },
     )
     await given()
-    expect(await preferenceIn(inFrame)).toBe(before)
+    expect(await themeIn(inFrame)).toBe(before)
 
     // from the page around it, in other shapes
     given = await waitForLast(inFrame)
     await sendToFrame(page, [
       'light',
       { ...light, type: 'theme' },
-      { ...light, preference: 1 },
+      { ...light, theme: 1 },
+      { ...light, theme: 'system' },
+      { type: light.type, preference: 'light' },
       LAST,
     ])
     await given()
-    expect(await preferenceIn(inFrame)).toBe(before)
+    expect(await themeIn(inFrame)).toBe(before)
     await expect(framed.locator('html')).toHaveClass('dark')
 
     // and from the page around it, as it sends it
@@ -637,12 +712,12 @@ test.describe('a whole page in a frame', () => {
     await expect(page.frameLocator('iframe').getByRole('searchbox')).toBeVisible()
     const inFrame = await pageIn(page.locator('iframe'))
     await waitForApp(inFrame)
-    const before = await preferenceIn(inFrame)
+    const before = await themeIn(inFrame)
 
     const given = await waitForLast(inFrame)
     await sendToFrame(page, [colorModeMessage('light'), LAST], '*')
     await given()
-    expect(await preferenceIn(inFrame)).toBe(before)
+    expect(await themeIn(inFrame)).toBe(before)
     await expect(page.frameLocator('iframe').locator('html')).toHaveClass('dark')
   })
 })
