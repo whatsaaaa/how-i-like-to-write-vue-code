@@ -650,7 +650,9 @@ test.describe('a whole page in a frame', () => {
     await reset.click()
     await expect(status).toHaveText('Example reset')
     await expect(framed.locator('html')).toHaveClass('dark')
-    expect(await preferenceIn(await pageIn(frame))).toBe('light')
+    const reloaded = await pageIn(frame)
+    await waitForApp(reloaded)
+    expect(await preferenceIn(reloaded)).toBe('light')
   })
 
   test('shows the theme of the page around it without remembering it, as it loads, is reset and follows', async ({
