@@ -6,10 +6,15 @@
  *
  * The code is a part of the page held in the dark theme, as every code block of the design system
  * is, so it stays dark in both themes. It scrolls both ways, under the row of files, which stays.
+ *
+ * Lines of the file shown can be marked, as a part of the text that points at them asks: the mark
+ * runs the code's whole width, and reveal() scrolls it into view and gives it the focus.
  */
 const props = defineProps<{
   /** The files, in the order of their tabs. */
   sources: readonly DemoSource[]
+  /** The lines of the file shown to mark. */
+  mark?: DemoSourceLines
 }>()
 
 /** The index of the file shown. */
@@ -31,20 +36,22 @@ const hasTabs = computed(() => props.sources.length > 1)
 
 // Shiki makes the code's <pre> a stop of the Tab key, as a block that scrolls on its own. Here the
 // panel around it scrolls and takes the focus, with the path over the code, so the pre is not one.
-const html = computed(() => source.value.html.replace(/^(<pre\b[^>]*?) tabindex="0"/, '$1'))
+const html = computed(() => {
+  const code = source.value.html.replace(/^(<pre\b[^>]*?) tabindex="0"/, '$1')
+  // the marked lines take the focus once they are pointed at, so the keyboard reaches them
+  return props.mark
+    ? demoMarkLines(code, props.mark, 'class="demo-code__mark" tabindex="-1"')
+    : code
+})
 
 // Each file opens where it was left, within a visit; a file not shown before opens at its start.
 const panel = useTemplateRef('panel')
 const scrolled = new Map<number, { top: number; left: number }>()
 
-watch(
-  file,
-  (_shown, left) => {
-    if (panel.value)
-      scrolled.set(left, { top: panel.value.scrollTop, left: panel.value.scrollLeft })
-  },
-  { flush: 'pre' },
-)
+function remember() {
+  if (panel.value)
+    scrolled.set(file.value, { top: panel.value.scrollTop, left: panel.value.scrollLeft })
+}
 
 watch(
   file,
@@ -54,6 +61,37 @@ watch(
   },
   { flush: 'post' },
 )
+
+/**
+ * Brings the marked lines into view and gives them the focus: in the middle of the panel if they
+ * fit in it, else from their first line, and from the start of the lines; where they are in view
+ * already, the code stays. With no lines marked, the file goes to its start and the panel takes
+ * the focus. The page itself does not move.
+ */
+function reveal() {
+  const scroller = panel.value
+  if (!scroller) return
+  const marked = scroller.querySelector<HTMLElement>('.demo-code__mark')
+  if (!marked) {
+    scroller.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+    scroller.focus({ preventScroll: true })
+    return
+  }
+
+  const view = scroller.getBoundingClientRect()
+  const box = marked.getBoundingClientRect()
+  const top = box.top - view.top - scroller.clientTop + scroller.scrollTop
+  const room = scroller.clientHeight
+  const inView = box.top >= view.top && box.bottom <= view.top + room
+  let scrollTop = scroller.scrollTop
+  if (box.height > room) scrollTop = top
+  else if (!inView) scrollTop = top - (room - box.height) / 2
+
+  scroller.scrollTo({ top: scrollTop, left: 0, behavior: 'instant' })
+  marked.focus({ preventScroll: true })
+}
+
+defineExpose({ reveal })
 </script>
 
 <template>
@@ -75,6 +113,7 @@ watch(
       :role="hasTabs ? 'tabpanel' : 'region'"
       :aria-labelledby="hasTabs ? `${tabId}-${file}` : captionId"
       tabindex="0"
+      @scroll="remember"
     >
       <p v-if="hasTabs" class="demo-code__path">{{ source.path }}</p>
       <!-- eslint-disable-next-line vue/no-v-html -- highlighted at build time, from the project's own files -->
@@ -178,6 +217,24 @@ watch(
 
 .demo-code__code :deep(code) {
   font: inherit;
+}
+
+/*
+ * Marked lines, from edge to edge of the code however far it scrolls sideways: the mark reaches
+ * into the code's padding on both sides and is as wide as its longest line.
+ */
+.demo-code__code :deep(.demo-code__mark) {
+  display: block;
+  margin-inline: calc(-1 * var(--ws-space-16));
+  padding-inline: var(--ws-space-16);
+  background: var(--ws-code-line-highlight);
+  color: inherit;
+}
+
+/* the ring is drawn inside the mark, which runs to the panel's edges */
+.demo-code__code :deep(.demo-code__mark:focus-visible) {
+  border-radius: 0;
+  outline-offset: calc(-1 * var(--ws-border-width-medium));
 }
 
 .demo-code__file ::selection {

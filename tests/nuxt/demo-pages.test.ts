@@ -4,6 +4,7 @@ import { flushPromises } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, type Component } from 'vue'
 import type { RouteRecordRaw } from 'vue-router'
+import DemoRef from '~/components/demo/Ref.vue'
 import DemoShowcase from '~/components/demo/Showcase.vue'
 import counterTs from '../fixtures/demo-pages/counter.ts?source'
 import MissingRegion from '../fixtures/demo-pages/MissingRegion.vue'
@@ -84,6 +85,20 @@ describe('the check of a demo page', () => {
       expect.stringMatching(
         /^Threw: Error: tests\/fixtures\/demo-pages\/counter\.ts has no region named "incremnt"/,
       ),
+    )
+  })
+
+  it('fails on a ref to a region the file does not have', async () => {
+    const page = defineComponent(
+      () => () =>
+        h(
+          DemoShowcase,
+          { title: 'Missing region', kind: 'composable', sources: [counterTs] },
+          { default: () => h(DemoRef, { source: counterTs, region: 'incremnt' }, () => 'it') },
+        ),
+    )
+    expect(await render(page, '/')).toContainEqual(
+      expect.stringMatching(/^Warned: DemoRef points at the region "incremnt" of tests\/fixtures/),
     )
   })
 

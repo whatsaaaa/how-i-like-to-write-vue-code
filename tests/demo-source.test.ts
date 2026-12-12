@@ -1,4 +1,5 @@
 import { cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { codeTheme } from '@whatsaaaa/design-system/shiki'
@@ -195,6 +196,83 @@ describe('the ?source import in a Vite dev server', () => {
   })
 })
 
+/** The text of each line of a file as the Code view shows it: Shiki's lines of its HTML. */
+function shownLines(html: string) {
+  const code = /<code>([\s\S]*)<\/code>/.exec(html)?.[1]
+  if (code === undefined) throw new Error('the HTML has no code')
+  const entities: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }
+
+  return code
+    .split('\n')
+    .map((line) =>
+      line
+        .replaceAll(/<[^>]*>/g, '')
+        .replaceAll(/&(?:#x([\da-f]+)|#(\d+)|(\w+));/gi, (_entity, hex, decimal, name) =>
+          hex || decimal
+            ? String.fromCodePoint(Number.parseInt(hex ?? decimal, hex ? 16 : 10))
+            : (entities[name] ?? `&${name};`),
+        ),
+    )
+}
+
+/** The lines of a region as the Code view shows them, without the indent they share. */
+function regionAsShown(source: DemoSource, name: string) {
+  const region = source.regions[name]
+  if (!region) throw new Error(`no region named "${name}"`)
+  const lines = shownLines(source.html).slice(region.lines.start - 1, region.lines.end)
+  const indent = Math.min(
+    ...lines.filter((line) => line.trim()).map((line) => /^\s*/.exec(line)![0].length),
+  )
+
+  return lines.map((line) => (line.trim() ? line.slice(indent) : '')).join('\n')
+}
+
+describe("a region's lines", () => {
+  it('are where the region is in the file as it is shown, without the marker lines before it', async () => {
+    const { source } = await importSource('regions.ts')
+
+    expect(
+      Object.fromEntries(Object.entries(source.regions).map(([name, { lines }]) => [name, lines])),
+    ).toEqual({
+      types: { start: 1, end: 3 },
+      increment: { start: 7, end: 11 },
+      log: { start: 10, end: 10 },
+    })
+  })
+
+  it.each(['regions.ts', 'ClickCounter.vue', 'GenericList.vue'])(
+    'hold the code of each region of %s, as the Code view shows it',
+    async (name) => {
+      const { source } = await importSource(name)
+      const shown = shownLines(source.html)
+
+      // the HTML has a line for each line of the code, and the regions' lines are among them
+      expect(shown).toHaveLength(source.code.replace(/\n$/, '').split('\n').length)
+      expect(Object.keys(source.regions).length).toBeGreaterThan(1)
+      for (const [region, { code, lines }] of Object.entries(source.regions)) {
+        expect(lines.start, region).toBeGreaterThanOrEqual(1)
+        expect(lines.end, region).toBeLessThanOrEqual(shown.length)
+        expect(regionAsShown(source, region), region).toBe(code)
+      }
+    },
+  )
+
+  it('end at the last line shown, when blank lines end the region and the file', async () => {
+    const folder = await mkdtemp(join(tmpdir(), 'demo-source-'))
+    try {
+      const file = join(folder, 'last.ts')
+      // no newline after the last marker, so the region's blank line is the file's last
+      await writeFile(file, 'export const a = 1\n// #region b\nexport const b = 2\n\n// #endregion')
+      const source = await readSource(file, folder)
+
+      expect(shownLines(source.html)).toEqual(['export const a = 1', 'export const b = 2'])
+      expect(source.regions.b?.lines).toEqual({ start: 2, end: 2 })
+    } finally {
+      await rm(folder, { recursive: true })
+    }
+  })
+})
+
 describe('cutRegions', () => {
   it('reads the three comment styles editors fold', () => {
     const text = [
@@ -212,9 +290,9 @@ describe('cutRegions', () => {
     expect(cutRegions(text, 'vue')).toEqual({
       code: '1\n2\n3',
       regions: {
-        a: { code: '1', language: 'vue' },
-        b: { code: '2', language: 'vue' },
-        c: { code: '3', language: 'vue' },
+        a: { code: '1', language: 'vue', lines: { start: 1, end: 1 } },
+        b: { code: '2', language: 'vue', lines: { start: 2, end: 2 } },
+        c: { code: '3', language: 'vue', lines: { start: 3, end: 3 } },
       },
     })
   })
@@ -246,9 +324,9 @@ describe('cutRegions', () => {
     ].join('\n')
 
     expect(cutRegions(text, 'typescript').regions).toEqual({
-      constructor: { code: '1', language: 'typescript' },
-      toString: { code: '2', language: 'typescript' },
-      hasOwnProperty: { code: '3', language: 'typescript' },
+      constructor: { code: '1', language: 'typescript', lines: { start: 1, end: 1 } },
+      toString: { code: '2', language: 'typescript', lines: { start: 2, end: 2 } },
+      hasOwnProperty: { code: '3', language: 'typescript', lines: { start: 3, end: 3 } },
     })
   })
 

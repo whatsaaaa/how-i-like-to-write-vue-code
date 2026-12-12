@@ -17,6 +17,9 @@ import type { DemoLayout } from './Stage.vue'
  * nothing, as reset() does. A demo of a whole page shows the page in a frame, with a link to open
  * it alone before Reset.
  *
+ * Words of the explanation can point at the code: a DemoRef, or the caption of a DemoSnippet of one
+ * of the files, shows that file in the Code view with the region it names marked.
+ *
  * A demo with `scenarios` has a bar at the foot of its example where the reader picks how the
  * demo's server answers, as Slow or Fails, to call up each state of the example. The demo opens on
  * the first, Reset keeps the one chosen, and the example is handed it as its slot's `scenario`.
@@ -105,12 +108,47 @@ function resetStopped() {
   button?.focus()
 }
 
+const stageSection = useTemplateRef('stageSection')
+const code = useTemplateRef('code')
+
+/**
+ * The region marked in the code, by its file's path and its name, so it follows an edit of the
+ * file. It goes once the reader shows another file or the example.
+ */
+const marked = ref<{ path: string; region: string }>()
+const markedLines = computed(() => {
+  const source = props.sources[file.value]
+  if (!marked.value || view.value !== 'code' || source?.path !== marked.value.path) return
+  const region = demoSourceRegion(source, marked.value.region)
+  return typeof region === 'string' ? undefined : region.lines
+})
+
+watch([view, file], () => {
+  if (marked.value && !markedLines.value) marked.value = undefined
+})
+
+provideDemoShowcase({
+  sources: () => props.sources,
+  hint: `${id}-ref-hint`,
+  async show(source, region) {
+    const index = props.sources.findIndex(({ path }) => path === source.path)
+    if (index === -1) return
+    view.value = 'code'
+    file.value = index
+    marked.value = region === undefined ? undefined : { path: source.path, region }
+    await nextTick()
+    code.value?.reveal()
+    // Below 64rem the page scrolls, and the code may be out of view; above, nothing moves.
+    stageSection.value?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+  },
+})
+
 defineExpose({ reset })
 </script>
 
 <template>
   <article class="demo-showcase" :aria-labelledby="`${id}-title`">
-    <section class="demo-showcase__stage" aria-label="Example and its code">
+    <section ref="stageSection" class="demo-showcase__stage" aria-label="Example and its code">
       <div class="demo-showcase__bar">
         <DemoViewSwitch v-model="view" />
         <!-- Only the actions come and go, at the far end, so nothing else in the bar moves. -->
@@ -131,8 +169,17 @@ defineExpose({ reset })
           :scenarios="scenarios"
         />
       </div>
-      <DemoCode v-model:file="file" :sources="sources" :hidden="view !== 'code'" @status="say" />
+      <DemoCode
+        ref="code"
+        v-model:file="file"
+        :sources="sources"
+        :mark="markedLines"
+        :hidden="view !== 'code'"
+        @status="say"
+      />
       <p class="ws-visually-hidden" role="status">{{ status }}</p>
+      <!-- what the parts of the text that point at code do, said after their words -->
+      <p :id="`${id}-ref-hint`" hidden>Shows it in the example's code</p>
     </section>
 
     <!-- The half scrolls on its own, so the keyboard can reach it. -->

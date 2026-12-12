@@ -25,10 +25,12 @@ const languages: Record<string, string> = {
   css: 'css',
 }
 
-/** A region's text, before it is highlighted. */
+/** A region's text, before it is highlighted, and where it is in the file as it is shown. */
 interface RegionText {
   code: string
   language: string
+  /** Its first and last line in the shown file, without marker lines, counted from 1. */
+  lines: DemoSourceLines
 }
 
 /**
@@ -36,7 +38,8 @@ interface RegionText {
  * that is only a `#region <name>` comment and ends at the next `#endregion` comment that closes
  * it, as editors fold them: `// #region name`, `<!-- #region name -->` or `/* #region name *\/`.
  * Regions may nest. A region's code is its lines without marker lines, without the indent they
- * share. The rest of the file is kept as it is.
+ * share, and its lines are where those lines are in the file once its marker lines are out. The
+ * rest of the file is kept as it is.
  *
  * A region has the file's language, but a region of a Vue file that is in one block has the
  * block's language: the script's, CSS for a style, Vue's template language for the template.
@@ -48,7 +51,7 @@ export function cutRegions(text: string, language: string) {
   const lines = text.split('\n')
   const blocks = language === 'vue' ? vueBlocks(text) : []
   const kept: string[] = []
-  const open: { name: string; start: number; lines: string[] }[] = []
+  const open: { name: string; start: number; first: number; lines: string[] }[] = []
   const regions: Record<string, RegionText> = {}
 
   for (const [index, line] of lines.entries()) {
@@ -75,7 +78,8 @@ export function cutRegions(text: string, language: string) {
       ) {
         throw new Error(`Line ${lineNumber}: a second region named "${marker.label}"`)
       }
-      open.push({ name: marker.label, start: index, lines: [] })
+      // the line of the shown file the region's first line will be
+      open.push({ name: marker.label, start: index, first: kept.length + 1, lines: [] })
       continue
     }
 
@@ -90,7 +94,11 @@ export function cutRegions(text: string, language: string) {
       throw new Error(`Line ${region.start + 1}: the region "${region.name}" is empty`)
     }
     const block = blocks.find(({ start, end }) => start <= region.start + 1 && lineNumber <= end)
-    regions[region.name] = { code: dedent(region.lines), language: block?.language ?? language }
+    regions[region.name] = {
+      code: dedent(region.lines),
+      language: block?.language ?? language,
+      lines: { start: region.first, end: kept.length },
+    }
   }
 
   const unclosed = open.pop()
@@ -182,9 +190,16 @@ export async function readSource(file: string, rootDir: string): Promise<DemoSou
     throw new Error(`${file}: ${(error as Error).message}`, { cause: error })
   }
 
+  // The file is shown without a last empty line, as highlight() drops a final newline: a region of
+  // blank lines at the end of the file ends at the last line shown.
+  const shownLines = cut.code.replace(/\n$/, '').split('\n').length
   const regions: Record<string, DemoSourceRegion> = {}
   for (const [name, region] of Object.entries(cut.regions)) {
-    regions[name] = { code: region.code, html: await highlight(region.code, region.language) }
+    regions[name] = {
+      code: region.code,
+      html: await highlight(region.code, region.language),
+      lines: { start: region.lines.start, end: Math.min(region.lines.end, shownLines) },
+    }
   }
 
   return {
