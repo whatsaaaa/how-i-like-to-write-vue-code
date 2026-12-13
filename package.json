@@ -28,13 +28,13 @@
     "@whatsaaaa/design-system": "^1.0.0",
     "@whatsaaaa/ui-vue": "^0.6.0",
     "h3": "^1.15.11",
-    "nuxt": "^4.6.4",
+    "nuxt": "^4.7.1",
     "tailwindcss": "^4.3.5",
     "vue": "^3.5.45",
     "vue-router": "^5.4.0"
   },
   "devDependencies": {
-    "@nuxt/kit": "^4.6.4",
+    "@nuxt/kit": "^4.7.1",
     "@nuxt/test-utils": "^4.4.0",
     "@playwright/test": "^1.65.2",
     "@types/node": "^22.20.7",
