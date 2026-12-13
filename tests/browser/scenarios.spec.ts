@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page, type Request } from '@playwright/test'
-import { THEMES, VIEWPORTS, measureOverflow, open } from './pages.ts'
+import { THEMES, VIEWPORTS, measureOverflow, open, waitForApp } from './pages.ts'
 
 /*
  * The scenario bar at the foot of the example, and the server playing out the scenario chosen on
@@ -248,6 +248,7 @@ test.describe('desktop, what is kept and what is not', () => {
     expect(await cookie(page)).toBe('fails')
 
     await page.reload()
+    await waitForApp(page)
     await page.evaluate(() => document.fonts.ready)
     const { pressed, status } = parts(page)
     await expect(pressed).toHaveText('Answers')
