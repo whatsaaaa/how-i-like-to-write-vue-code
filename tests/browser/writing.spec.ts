@@ -5,7 +5,7 @@ import { THEMES, VIEWPORTS, measureOverflow, open } from './pages.ts'
 const WRITING = '/fixtures/writing-a-demo'
 
 /** The pages whose explanation has snippets and callouts. */
-const PAGES = [WRITING, '/demos/search-as-you-type']
+const PAGES = [WRITING, '/fixtures/search-as-you-type']
 
 /** The widths of the other tests, and one short of 64rem, where the text is narrower than the page. */
 const WIDTHS = [

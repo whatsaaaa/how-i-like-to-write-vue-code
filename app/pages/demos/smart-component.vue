@@ -141,8 +141,9 @@ useSeoMeta({
     <h2 id="keep-it-thin">Keep it thin</h2>
     <p>
       A smart component is getting fat when mapping code piles up, the cart logic grows, or a second
-      page needs the same fetch or cart. The fix is logic moved out into composables, such as
-      <code>useProducts</code> and <code>useCart</code>, not more components with more props.
+      page needs the same fetch or cart. The fix is logic moved out into
+      <NuxtLink to="/demos/composable">composables</NuxtLink>, such as <code>useProducts</code> and
+      <code>useCart</code>, not more components with more props.
     </p>
     <DemoCallout kind="warning">
       <p>

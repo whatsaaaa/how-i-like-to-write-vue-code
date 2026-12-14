@@ -9,7 +9,7 @@ import counterTs from '../fixtures/demo-pages/counter.ts?source'
 import plainTs from '../fixtures/demo-source/plain.ts?source'
 import regionsTs from '../fixtures/demo-source/regions.ts?source'
 
-const ROUTE = '/demos/search-as-you-type'
+const ROUTE = '/demos/composable'
 
 const mounted: VueWrapper[] = []
 

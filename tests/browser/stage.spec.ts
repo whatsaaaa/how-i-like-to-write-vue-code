@@ -8,7 +8,7 @@ import { THEMES, VIEWPORTS, measureOverflow, open, waitForApp } from './pages.ts
  * browser tests' own, from the layer in tests/fixtures/stage that their build adds.
  */
 
-const DEMO = '/demos/search-as-you-type'
+const DEMO = '/fixtures/search-as-you-type'
 const STOPPED = '/fixtures/stopped-example'
 const SLOW = '/fixtures/slow-example'
 const CLIENT_ONLY = '/fixtures/client-only-example'

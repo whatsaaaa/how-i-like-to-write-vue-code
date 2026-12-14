@@ -3,7 +3,7 @@ import { expect, type Frame, type Page } from '@playwright/test'
 /** The pages the browser tests open. */
 export const PAGES = [
   { name: 'home', path: '/' },
-  { name: 'search as you type', path: '/demos/search-as-you-type' },
+  { name: 'composable', path: '/demos/composable' },
 ] as const
 
 /** The widths a page is checked at: a phone, a tablet, and a desktop, where a demo has two halves. */

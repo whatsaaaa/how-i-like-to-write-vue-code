@@ -4,7 +4,7 @@
  * data does: on the server for the page's first render, and in the browser when it is reached from
  * another page in the app.
  */
-const { data, error } = await useFetch('/api/demos/user-search', { query: { q: 'ma' } })
+const { data, error } = await useFetch<unknown[]>('/api/demos/user-search', { query: { q: 'ma' } })
 </script>
 
 <template>

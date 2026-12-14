@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick } from 'vue'
-import type { User } from '../app/demos/user-search/user'
-import { useUserSearch } from '../app/demos/user-search/useUserSearch'
-import { fetchUsers } from '../app/demos/user-search/users.api'
+import type { User } from './fixtures/stage/app/examples/user-search/user'
+import { useUserSearch } from './fixtures/stage/app/examples/user-search/useUserSearch'
+import { fetchUsers } from './fixtures/stage/app/examples/user-search/users.api'
 
-vi.mock('../app/demos/user-search/users.api', () => ({ fetchUsers: vi.fn() }))
+vi.mock('./fixtures/stage/app/examples/user-search/users.api', () => ({ fetchUsers: vi.fn() }))
 
 const marko: User = { id: 1, name: 'Marko Petrović', city: 'Belgrade', country: 'Serbia' }
 const ana: User = { id: 5, name: 'Ana Marković', city: 'Belgrade', country: 'Serbia' }

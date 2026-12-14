@@ -20,9 +20,9 @@ const source = (path: string, code = `// ${path}\n`): DemoSource => {
 }
 
 const sources: [DemoSource, ...DemoSource[]] = [
-  source('app/demos/user-search/useUserSearch.ts'),
-  source('app/demos/user-search/UserSearch.vue'),
-  source('app/demos/user-search/user.ts'),
+  source('app/demos/composables/useProducts.ts'),
+  source('app/demos/composables/ProductList.vue'),
+  source('app/demos/composables/product.ts'),
 ]
 
 const slots = {
@@ -31,7 +31,7 @@ const slots = {
   default: () => h('h2', 'A section'),
 }
 
-const props = { title: 'Search as you type', kind: 'composable', sources } as const
+const props = { title: 'Composable', kind: 'composable', sources } as const
 
 const mounted: { unmount: () => void }[] = []
 
@@ -40,7 +40,7 @@ const mounted: { unmount: () => void }[] = []
  * reads and the window's location are at the address before the element is set up.
  */
 async function mount(
-  route = '/demos/search-as-you-type',
+  route = '/demos/composable',
   overrides: Record<string, unknown> = {},
   given: Omit<Partial<typeof slots>, 'example'> & {
     example?: (props: { scenario: string | undefined }) => unknown
@@ -76,7 +76,7 @@ describe('DemoShowcase', () => {
     const wrapper = await mount()
     const article = wrapper.get('article')
     const title = wrapper.get('h1')
-    expect(title.text()).toBe('Search as you type')
+    expect(title.text()).toBe('Composable')
     expect(article.attributes('aria-labelledby')).toBe(title.attributes('id'))
   })
 
@@ -99,7 +99,7 @@ describe('DemoShowcase', () => {
   it('takes its path from the route, or from the prop', async () => {
     const parts = (wrapper: Awaited<ReturnType<typeof mount>>) =>
       wrapper.findAll('.ws-crumb > span').map((part) => part.text())
-    expect(parts(await mount())).toEqual(['demos', 'search-as-you-type'])
+    expect(parts(await mount())).toEqual(['demos', 'composable'])
     expect(parts(await mount(undefined, { path: ['demos', 'composables'] }))).toEqual([
       'demos',
       'composables',
@@ -153,7 +153,11 @@ describe('the code', () => {
     const list = wrapper.get('[role="tablist"]')
     expect(list.attributes('aria-label')).toBe('Files')
     const tabs = list.findAll('[role="tab"]')
-    expect(tabs.map((tab) => tab.text())).toEqual(['useUserSearch.ts', 'UserSearch.vue', 'user.ts'])
+    expect(tabs.map((tab) => tab.text())).toEqual([
+      'useProducts.ts',
+      'ProductList.vue',
+      'product.ts',
+    ])
     expect(tabs.map((tab) => tab.attributes('aria-selected'))).toEqual(['true', 'false', 'false'])
     // only the current tab is in the tab order
     expect(tabs.map((tab) => tab.attributes('tabindex'))).toEqual(['0', '-1', '-1'])
@@ -162,8 +166,8 @@ describe('the code', () => {
     for (const tab of tabs) expect(tab.attributes('aria-controls')).toBe(panel.attributes('id'))
     expect(panel.attributes('aria-labelledby')).toBe(tabs[0]!.attributes('id'))
     expect(panel.attributes('tabindex')).toBe('0')
-    expect(panel.get('.demo-code__path').text()).toBe('app/demos/user-search/useUserSearch.ts')
-    expect(panel.get('code').text()).toBe('// app/demos/user-search/useUserSearch.ts')
+    expect(panel.get('.demo-code__path').text()).toBe('app/demos/composables/useProducts.ts')
+    expect(panel.get('code').text()).toBe('// app/demos/composables/useProducts.ts')
     // the panel takes the focus, not the code in it
     expect(panel.get('pre').attributes('tabindex')).toBeUndefined()
   })
@@ -175,7 +179,7 @@ describe('the code', () => {
     expect(tabs.map((tab) => tab.attributes('aria-selected'))).toEqual(['false', 'false', 'true'])
     const panel = wrapper.get('[role="tabpanel"]')
     expect(panel.attributes('aria-labelledby')).toBe(tabs[2]!.attributes('id'))
-    expect(panel.get('.demo-code__path').text()).toBe('app/demos/user-search/user.ts')
+    expect(panel.get('.demo-code__path').text()).toBe('app/demos/composables/product.ts')
   })
 
   it('moves between the tabs with the arrow keys, Home and End, and wraps', async () => {
@@ -200,7 +204,7 @@ describe('the code', () => {
     const wrapper = await mount(undefined, { sources: [sources[0]] })
     expect(wrapper.find('[role="tablist"]').exists()).toBe(false)
     const caption = wrapper.get('.demo-code__caption')
-    expect(caption.text()).toBe('app/demos/user-search/useUserSearch.ts')
+    expect(caption.text()).toBe('app/demos/composables/useProducts.ts')
     const panel = wrapper.get('.demo-code__file')
     expect(panel.attributes('role')).toBe('region')
     expect(panel.attributes('aria-labelledby')).toBe(caption.attributes('id'))
@@ -220,19 +224,19 @@ describe('the code', () => {
 
 describe('the address', () => {
   it('opens the view and the file it names', async () => {
-    const wrapper = await mount('/demos/search-as-you-type?view=code&file=UserSearch.vue')
+    const wrapper = await mount('/demos/composable?view=code&file=ProductList.vue')
     expect(wrapper.get('[aria-pressed="true"]').text()).toBe('Code')
-    expect(wrapper.get('[role="tab"][aria-selected="true"]').text()).toBe('UserSearch.vue')
+    expect(wrapper.get('[role="tab"][aria-selected="true"]').text()).toBe('ProductList.vue')
   })
 
   it('opens the first file for a file it does not know, and says so', async () => {
-    const wrapper = await mount('/demos/search-as-you-type?view=code&file=gone.ts')
-    expect(wrapper.get('[role="tab"][aria-selected="true"]').text()).toBe('useUserSearch.ts')
-    expect(address()).toBe('?view=code&file=useUserSearch.ts')
+    const wrapper = await mount('/demos/composable?view=code&file=gone.ts')
+    expect(wrapper.get('[role="tab"][aria-selected="true"]').text()).toBe('useProducts.ts')
+    expect(address()).toBe('?view=code&file=useProducts.ts')
   })
 
   it('opens the example for a view it does not know, and writes nothing', async () => {
-    const wrapper = await mount('/demos/search-as-you-type?view=nope')
+    const wrapper = await mount('/demos/composable?view=nope')
     expect(wrapper.get('[aria-pressed="true"]').text()).toBe('Preview')
     expect(address()).toBe('?view=nope')
   })
@@ -241,9 +245,9 @@ describe('the address', () => {
     const wrapper = await mount()
     const steps = history.length
     await wrapper.findAll('[role="group"] button')[1]!.trigger('click')
-    expect(address()).toBe('?view=code&file=useUserSearch.ts')
+    expect(address()).toBe('?view=code&file=useProducts.ts')
     await wrapper.findAll('[role="tab"]')[2]!.trigger('click')
-    expect(address()).toBe('?view=code&file=user.ts')
+    expect(address()).toBe('?view=code&file=product.ts')
     // the example writes nothing
     await wrapper.findAll('[role="group"] button')[0]!.trigger('click')
     expect(address()).toBe('')
@@ -251,18 +255,18 @@ describe('the address', () => {
   })
 
   it('opens the code again on the file shown last', async () => {
-    const wrapper = await mount('/demos/search-as-you-type?view=code&file=user.ts')
+    const wrapper = await mount('/demos/composable?view=code&file=product.ts')
     const [preview, code] = wrapper.findAll('[role="group"] button')
     await preview!.trigger('click')
     await code!.trigger('click')
-    expect(wrapper.get('[role="tab"][aria-selected="true"]').text()).toBe('user.ts')
-    expect(address()).toBe('?view=code&file=user.ts')
+    expect(wrapper.get('[role="tab"][aria-selected="true"]').text()).toBe('product.ts')
+    expect(address()).toBe('?view=code&file=product.ts')
   })
 
   it('keeps the rest of the query and the hash', async () => {
-    const wrapper = await mount('/demos/search-as-you-type?theme=x#where-the-state-lives')
+    const wrapper = await mount('/demos/composable?theme=x#where-the-state-lives')
     await wrapper.findAll('[role="group"] button')[1]!.trigger('click')
-    expect(address()).toBe('?theme=x&view=code&file=useUserSearch.ts#where-the-state-lives')
+    expect(address()).toBe('?theme=x&view=code&file=useProducts.ts#where-the-state-lives')
     await wrapper.findAll('[role="group"] button')[0]!.trigger('click')
     expect(address()).toBe('?theme=x#where-the-state-lives')
   })
@@ -270,14 +274,14 @@ describe('the address', () => {
   it('keeps a hash the browser encodes as the browser shows it', async () => {
     // "café au lait", as the browser shows a heading's id with a space and an accent in its address
     const hash = '#caf%C3%A9%20au%20lait'
-    const wrapper = await mount(`/demos/search-as-you-type?view=code&file=user.ts${hash}`)
-    expect(address()).toBe(`?view=code&file=user.ts${hash}`)
+    const wrapper = await mount(`/demos/composable?view=code&file=product.ts${hash}`)
+    expect(address()).toBe(`?view=code&file=product.ts${hash}`)
     const [preview, code] = wrapper.findAll('[role="group"] button')
     await preview!.trigger('click')
     expect(address()).toBe(hash)
     await code!.trigger('click')
     await wrapper.findAll('[role="tab"]')[0]!.trigger('click')
-    expect(address()).toBe(`?view=code&file=useUserSearch.ts${hash}`)
+    expect(address()).toBe(`?view=code&file=useProducts.ts${hash}`)
   })
 })
 
@@ -285,7 +289,7 @@ describe('Copy', () => {
   /** Mounts the element on its code, with a clipboard that takes or refuses what it is given. */
   async function mountWithClipboard(writeText: (text: string) => Promise<void>) {
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: vi.fn(writeText) } })
-    const wrapper = await mount('/demos/search-as-you-type?view=code&file=user.ts')
+    const wrapper = await mount('/demos/composable?view=code&file=product.ts')
     const button = wrapper.get('.demo-copy-button')
     const status = wrapper.get('[role="status"]')
     return { wrapper, button, status }
@@ -299,7 +303,7 @@ describe('Copy', () => {
     expect(button.text()).toBe('Copied')
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith(sources[2]!.code)
     expect(button.find('.demo-copy-button__tick').exists()).toBe(true)
-    expect(status.text()).toBe('Copied user.ts')
+    expect(status.text()).toBe('Copied product.ts')
 
     await vi.advanceTimersByTimeAsync(1999)
     expect(button.text()).toBe('Copied')
@@ -316,7 +320,7 @@ describe('Copy', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(button.text()).toBe('Copy failed')
     expect(button.find('.demo-copy-button__tick').exists()).toBe(false)
-    expect(status.text()).toBe('Could not copy user.ts')
+    expect(status.text()).toBe('Could not copy product.ts')
     await vi.advanceTimersByTimeAsync(2000)
     expect(button.text()).toBe('Copy')
   })
@@ -331,12 +335,12 @@ describe('Copy', () => {
     const list = wrapper.get('[role="tablist"]')
     const shown = () => wrapper.get('.demo-copy-button')
     await list.trigger('keydown', { key: 'ArrowLeft' })
-    expect(wrapper.get('[role="tab"][aria-selected="true"]').text()).toBe('UserSearch.vue')
+    expect(wrapper.get('[role="tab"][aria-selected="true"]').text()).toBe('ProductList.vue')
     expect(shown().text()).toBe('Copy')
     expect(shown().find('.demo-copy-button__tick').exists()).toBe(false)
 
     await list.trigger('keydown', { key: 'ArrowRight' })
-    expect(wrapper.get('[role="tab"][aria-selected="true"]').text()).toBe('user.ts')
+    expect(wrapper.get('[role="tab"][aria-selected="true"]').text()).toBe('product.ts')
     expect(shown().text()).toBe('Copy')
     await vi.advanceTimersByTimeAsync(2000)
     expect(shown().text()).toBe('Copy')
@@ -479,10 +483,8 @@ describe('the example stopped', () => {
     await code!.trigger('click')
     expect(wrapper.get('.demo-code').attributes('hidden')).toBeUndefined()
     await wrapper.findAll('[role="tab"]')[2]!.trigger('click')
-    expect(wrapper.get('.demo-code__path').text()).toBe('app/demos/user-search/user.ts')
-    expect(wrapper.get('[role="region"][aria-label="Explanation"] h1').text()).toBe(
-      'Search as you type',
-    )
+    expect(wrapper.get('.demo-code__path').text()).toBe('app/demos/composables/product.ts')
+    expect(wrapper.get('[role="region"][aria-label="Explanation"] h1').text()).toBe('Composable')
 
     // and the example is still stopped when it shows again
     await preview!.trigger('click')
@@ -593,7 +595,7 @@ describe('a whole page in a frame', () => {
     const wrapper = await mountFrame()
     const frame = wrapper.get('.demo-stage iframe')
     expect(frame.attributes('src')).toBe('/sandbox/user-search')
-    expect(frame.attributes('title')).toBe('Search as you type')
+    expect(frame.attributes('title')).toBe('Composable')
     expect(wrapper.get('.demo-stage').attributes('data-layout')).toBe('fill')
   })
 
@@ -794,7 +796,7 @@ describe('the scenarios', () => {
     const wrapper = await mountScenarios()
     await choose(wrapper, 'Fails')
     expect(cookieFor('/api/demos/user-search?q=ma')).toBe('fails')
-    expect(cookieFor('/demos/search-as-you-type')).toBeUndefined()
+    expect(cookieFor('/demos/composable')).toBeUndefined()
     expect(cookieFor('/')).toBeUndefined()
     expect(cookieFor('/api/users')).toBeUndefined()
   })
@@ -805,7 +807,7 @@ describe('the scenarios', () => {
     const router = useRouter()
 
     // a heading of the text is still this page
-    await router.push('/demos/search-as-you-type#files')
+    await router.push('/demos/composable#files')
     expect(cookie()).toBe('fails')
     // a navigation stopped on its way leaves the reader here
     const stopAll = router.beforeEach(() => false)

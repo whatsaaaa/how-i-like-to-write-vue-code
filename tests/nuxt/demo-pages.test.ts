@@ -72,7 +72,7 @@ async function render(page: Component, path: string) {
 
 describe('every demo page', () => {
   it('is found', () => {
-    expect(demoRoutes.map((route) => route.path)).toContain('/demos/search-as-you-type')
+    expect(demoRoutes.map((route) => route.path)).toContain('/demos/composable')
   })
 
   for (const route of demoRoutes) {
