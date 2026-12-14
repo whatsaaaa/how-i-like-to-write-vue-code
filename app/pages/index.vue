@@ -13,6 +13,9 @@ useSeoMeta({
     <h2 id="examples">Examples</h2>
     <ul>
       <li>
+        <NuxtLink to="/demos/product-card">Dumb Components</NuxtLink>
+      </li>
+      <li>
         <NuxtLink to="/demos/search-as-you-type">Search as you type</NuxtLink>: a composable that
         searches users while a person types
       </li>
