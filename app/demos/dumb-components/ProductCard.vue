@@ -1,7 +1,14 @@
 <script setup lang="ts">
-defineProps<{ name: string; price: number; inStock: boolean; image: string }>()
+// #region contract
+defineProps<{
+  name: string
+  price: number
+  inStock: boolean
+  image: string
+}>()
 
 const emit = defineEmits<{ addToCart: [] }>()
+// #endregion contract
 </script>
 
 <template>
@@ -9,9 +16,13 @@ const emit = defineEmits<{ addToCart: [] }>()
     <!-- the name under it already says what the photo shows -->
     <img class="product-card__image" :src="image" alt="" />
     <h3 class="product-card__name">{{ name }}</h3>
-    <p class="product-card__price">{{ price }}</p>
+    <p class="product-card__price">${{ price }}</p>
+    <!-- #region badge -->
     <slot name="badge" />
+    <!-- #endregion badge -->
+    <!-- #region add -->
     <button class="product-card__add" :disabled="!inStock" @click="emit('addToCart')">Add</button>
+    <!-- #endregion add -->
   </article>
 </template>
 
