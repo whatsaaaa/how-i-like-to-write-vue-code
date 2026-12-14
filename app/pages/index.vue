@@ -13,7 +13,10 @@ useSeoMeta({
     <h2 id="examples">Examples</h2>
     <ul>
       <li>
-        <NuxtLink to="/demos/product-card">Dumb Components</NuxtLink>
+        <NuxtLink to="/demos/dumb-component">Dumb Components</NuxtLink>
+      </li>
+      <li>
+        <NuxtLink to="/demos/smart-component">Smart Components</NuxtLink>
       </li>
       <li>
         <NuxtLink to="/demos/search-as-you-type">Search as you type</NuxtLink>: a composable that

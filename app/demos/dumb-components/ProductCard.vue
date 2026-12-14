@@ -17,9 +17,12 @@ const emit = defineEmits<{ addToCart: [] }>()
     <img class="product-card__image" :src="image" alt="" />
     <h3 class="product-card__name">{{ name }}</h3>
     <p class="product-card__price">${{ price }}</p>
-    <!-- #region badge -->
-    <slot name="badge" />
-    <!-- #endregion badge -->
+    <!-- a row of its own, so a card without a badge is as tall as one with it -->
+    <div class="product-card__badge">
+      <!-- #region badge -->
+      <slot name="badge" />
+      <!-- #endregion badge -->
+    </div>
     <!-- #region add -->
     <button class="product-card__add" :disabled="!inStock" @click="emit('addToCart')">Add</button>
     <!-- #endregion add -->
@@ -49,6 +52,10 @@ const emit = defineEmits<{ addToCart: [] }>()
   border-radius: var(--ws-radius-md);
   background: var(--ws-color-raised);
   object-fit: cover;
+}
+
+.product-card__badge {
+  min-height: 1.5rem;
 }
 
 .product-card__name {
