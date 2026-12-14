@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { THEMES, VIEWPORTS, open } from './pages.ts'
 
-const PATH = '/demos/search-as-you-type'
+const PATH = '/fixtures/search-as-you-type'
 
 /** An element's box on the page. */
 const box = async (locator: Locator) => {
@@ -104,7 +104,7 @@ for (const theme of THEMES) {
       expect(tag.x + tag.width).toBe(paragraph.x + paragraph.width)
       // the path is the page's route
       expect(await path.locator('> span').allTextContents()).toEqual([
-        'demos',
+        'fixtures',
         'search-as-you-type',
       ])
     })

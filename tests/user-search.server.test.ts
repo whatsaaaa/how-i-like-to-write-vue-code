@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { findUsers, foldForSearch } from '../server/demos/user-search'
+import { findUsers, foldForSearch } from './fixtures/stage/server/demos/user-search'
 
 const names = (term: string) => findUsers(term).map((user) => user.name)
 

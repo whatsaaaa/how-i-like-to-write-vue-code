@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import UserSearch from '~/demos/user-search/UserSearch.vue'
+import UserSearch from '../../examples/user-search/UserSearch.vue'
 
 useSeoMeta({ title: 'Search as you type, the page alone' })
 </script>

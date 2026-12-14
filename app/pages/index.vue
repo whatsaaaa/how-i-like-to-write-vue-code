@@ -19,8 +19,7 @@ useSeoMeta({
         <NuxtLink to="/demos/smart-component">Smart Components</NuxtLink>
       </li>
       <li>
-        <NuxtLink to="/demos/search-as-you-type">Search as you type</NuxtLink>: a composable that
-        searches users while a person types
+        <NuxtLink to="/demos/composable">Composables</NuxtLink>
       </li>
     </ul>
   </main>

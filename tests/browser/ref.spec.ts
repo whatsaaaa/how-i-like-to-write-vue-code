@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { THEMES, VIEWPORTS, measureOverflow, open } from './pages.ts'
 
-const PATH = '/demos/search-as-you-type'
+const PATH = '/fixtures/search-as-you-type'
 
 const phone = VIEWPORTS.find(({ name }) => name === 'phone')!
 const desktop = VIEWPORTS.find(({ name }) => name === 'desktop')!

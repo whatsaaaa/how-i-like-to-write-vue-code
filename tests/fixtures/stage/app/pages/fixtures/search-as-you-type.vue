@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import UserSearch from '~/demos/user-search/UserSearch.vue'
-import userSearchVue from '~/demos/user-search/UserSearch.vue?source'
-import userTs from '~/demos/user-search/user.ts?source'
-import usersApiTs from '~/demos/user-search/users.api.ts?source'
-import useUserSearchTs from '~/demos/user-search/useUserSearch.ts?source'
-import userSearchServer from '~~/server/demos/user-search.ts?source'
+import UserSearch from '../../examples/user-search/UserSearch.vue'
+import userSearchVue from '../../examples/user-search/UserSearch.vue?source'
+import userTs from '../../examples/user-search/user.ts?source'
+import usersApiTs from '../../examples/user-search/users.api.ts?source'
+import useUserSearchTs from '../../examples/user-search/useUserSearch.ts?source'
+import userSearchServer from '../../../server/demos/user-search.ts?source'
 
 definePageMeta({ layout: 'demo' })
 
@@ -39,11 +39,10 @@ useSeoMeta({
       everything it returns.
     </template>
 
-    <DemoCallout title="A placeholder">
+    <DemoCallout title="A fixture">
       <p>
-        This example stands in for the real ones to come. It shows how a demo page reads: the
-        running example on one side, and its explanation, with headings, lists, snippets and
-        callouts, on the other.
+        This page is a fixture of the browser tests: a composable demo with a request, scenarios and
+        several files, so the tests can measure the showcase around it.
       </p>
     </DemoCallout>
 
@@ -129,7 +128,10 @@ useSeoMeta({
     </div>
 
     <h2 id="files">Files</h2>
-    <p>The demo is six files. Four are in <code>app/demos/user-search/</code>:</p>
+    <p>
+      The demo is six files. Four are in
+      <code>tests/fixtures/stage/app/examples/user-search/</code>:
+    </p>
     <ul>
       <li><code>useUserSearch.ts</code>: the composable, the subject of this demo</li>
       <li><code>UserSearch.vue</code>: the component that uses it</li>

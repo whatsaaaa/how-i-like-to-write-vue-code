@@ -1,4 +1,4 @@
-import type { User } from '../../app/demos/user-search/user'
+import type { User } from '../../app/examples/user-search/user'
 
 /** The people the user search finds: a fixed list, so every visit finds the same ones. */
 const people: readonly User[] = (

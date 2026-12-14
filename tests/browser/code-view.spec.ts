@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { THEMES, VIEWPORTS, measureOverflow, open } from './pages.ts'
 
-const PATH = '/demos/search-as-you-type'
+const PATH = '/fixtures/search-as-you-type'
 
 /** The example's files, in the order of their tabs. */
 const FILES = [
@@ -164,7 +164,18 @@ test.describe('desktop, the example and its code', () => {
 
   test('the address is replaced, so Back leaves the page', async ({ page }) => {
     await open(page, '/', 'light')
-    await page.getByRole('link', { name: /search as you type/i }).click()
+    // reached in the app, as a link would: the page has none on the home page
+    await page.evaluate(
+      (path) =>
+        (
+          document.querySelector('#__nuxt') as Element & {
+            __vue_app__: {
+              config: { globalProperties: { $router: { push: (to: string) => void } } }
+            }
+          }
+        ).__vue_app__.config.globalProperties.$router.push(path),
+      PATH,
+    )
     await page.waitForURL(`**${PATH}`)
     const { code, tab } = parts(page)
     await code.click()

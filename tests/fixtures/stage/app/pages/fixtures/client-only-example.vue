@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import userSearchVue from '~/demos/user-search/UserSearch.vue?source'
-import UserSearch from '~/demos/user-search/UserSearch.vue'
+import userSearchVue from '../../examples/user-search/UserSearch.vue?source'
+import UserSearch from '../../examples/user-search/UserSearch.vue'
 
 definePageMeta({ layout: 'demo' })
 

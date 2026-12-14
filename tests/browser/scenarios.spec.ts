@@ -6,7 +6,7 @@ import { THEMES, VIEWPORTS, measureOverflow, open, waitForApp } from './pages.ts
  * the demo's requests, so the example shows each of its states with no code of its own for it.
  */
 
-const DEMO = '/demos/search-as-you-type'
+const DEMO = '/fixtures/search-as-you-type'
 /** The search on a page of its own, with no scenario bar. */
 const ALONE = '/fixtures/user-search'
 /** A demo with more scenarios than a phone has room for, whose example says which it is handed. */
@@ -312,7 +312,7 @@ test.describe('desktop, what is kept and what is not', () => {
     page,
   }) => {
     await open(page, '/', 'dark')
-    await page.getByRole('link', { name: 'Search as you type' }).click()
+    await page.getByRole('link', { name: 'Composables' }).click()
     await parts(page).scenario('Fails').click()
     expect(await cookie(page)).toBe('fails')
 

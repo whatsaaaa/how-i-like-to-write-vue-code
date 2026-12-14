@@ -1,3 +1,4 @@
+import { defineEventHandler, getQuery } from 'h3'
 import { findUsers } from '../../demos/user-search'
 
 /** The users whose name or city matches `q`, for the user search example. */

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { VIEWPORTS, open } from './pages.ts'
 
-const PATH = '/demos/search-as-you-type'
+const PATH = '/fixtures/search-as-you-type'
 
 /**
  * A term with no place to break, such as a pasted address, matches nobody, and the line that says
