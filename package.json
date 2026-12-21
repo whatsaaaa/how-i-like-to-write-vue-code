@@ -27,7 +27,7 @@
     "@nuxt/ui": "~4.13.1",
     "@whatsaaaa/design-system": "^1.0.0",
     "@whatsaaaa/ui-vue": "^0.6.0",
-    "h3": "^1.15.11",
+    "h3": "^2.0.0",
     "nuxt": "^4.7.1",
     "tailwindcss": "^4.3.5",
     "vue": "^3.5.45",
