@@ -182,8 +182,8 @@ importers:
         specifier: ^1.0.0
         version: 1.9.0(@playwright/test@1.65.2)(stylelint-config-standard@41.0.0(stylelint@18.0.0))(stylelint-value-no-unknown-custom-properties@6.1.1(stylelint@18.0.0))(stylelint@18.0.0)(tailwindcss@4.3.5)(vue@3.5.47(typescript@6.0.3))
       '@whatsaaaa/ui-vue':
-        specifier: ^0.6.0
-        version: 0.6.0(@nuxt/ui@4.13.1(18aba4d0e3edb0ee05d454293fb13894))(@whatsaaaa/design-system@1.9.0(@playwright/test@1.65.2)(stylelint-config-standard@41.0.0(stylelint@18.0.0))(stylelint-value-no-unknown-custom-properties@6.1.1(stylelint@18.0.0))(stylelint@18.0.0)(tailwindcss@4.3.5)(vue@3.5.47(typescript@6.0.3)))(tailwindcss@4.3.5)(vue@3.5.47(typescript@6.0.3))
+        specifier: ^1.0.0
+        version: 1.1.0(@nuxt/ui@4.13.1(18aba4d0e3edb0ee05d454293fb13894))(@whatsaaaa/design-system@1.9.0(@playwright/test@1.65.2)(stylelint-config-standard@41.0.0(stylelint@18.0.0))(stylelint-value-no-unknown-custom-properties@6.1.1(stylelint@18.0.0))(stylelint@18.0.0)(tailwindcss@4.3.5)(vue@3.5.47(typescript@6.0.3)))(tailwindcss@4.3.5)(vue@3.5.47(typescript@6.0.3))
       h3:
         specifier: ^1.15.11
         version: 1.15.11
@@ -2581,12 +2581,12 @@ packages:
     peerDependencies:
       oxlint: ^1.93.0
 
-  '@whatsaaaa/ui-vue@0.6.0':
-    resolution: {integrity: sha512-XKgtH9kJ0HRALoEpw8du61TA/qbo7p8xpXqUr0qJrvU6DWJEkzNlYPd+cCRS5ceBzDzutb8LgmzCkgvydYs+UA==}
+  '@whatsaaaa/ui-vue@1.1.0':
+    resolution: {integrity: sha512-8Gn63/M7iTlDbCNRkwTIqva52kzo0sR06wPUFwhxZtEqDjWfA3w7ak4WkWHnaqT5ZexTf7BNogR3JQ3eFfB/6w==}
     engines: {node: ^22.18.0 || >=24.12.0}
     peerDependencies:
       '@nuxt/ui': ~4.13.0
-      '@whatsaaaa/design-system': ^1.7.0
+      '@whatsaaaa/design-system': ^1.11.0
       tailwindcss: ^4.3.5
       vue: ^3.5.0
 
@@ -8071,7 +8071,7 @@ snapshots:
     dependencies:
       oxlint: 1.94.0
 
-  '@whatsaaaa/ui-vue@0.6.0(@nuxt/ui@4.13.1(18aba4d0e3edb0ee05d454293fb13894))(@whatsaaaa/design-system@1.9.0(@playwright/test@1.65.2)(stylelint-config-standard@41.0.0(stylelint@18.0.0))(stylelint-value-no-unknown-custom-properties@6.1.1(stylelint@18.0.0))(stylelint@18.0.0)(tailwindcss@4.3.5)(vue@3.5.47(typescript@6.0.3)))(tailwindcss@4.3.5)(vue@3.5.47(typescript@6.0.3))':
+  '@whatsaaaa/ui-vue@1.1.0(@nuxt/ui@4.13.1(18aba4d0e3edb0ee05d454293fb13894))(@whatsaaaa/design-system@1.9.0(@playwright/test@1.65.2)(stylelint-config-standard@41.0.0(stylelint@18.0.0))(stylelint-value-no-unknown-custom-properties@6.1.1(stylelint@18.0.0))(stylelint@18.0.0)(tailwindcss@4.3.5)(vue@3.5.47(typescript@6.0.3)))(tailwindcss@4.3.5)(vue@3.5.47(typescript@6.0.3))':
     dependencies:
       '@nuxt/ui': 4.13.1(18aba4d0e3edb0ee05d454293fb13894)
       '@whatsaaaa/design-system': 1.9.0(@playwright/test@1.65.2)(stylelint-config-standard@41.0.0(stylelint@18.0.0))(stylelint-value-no-unknown-custom-properties@6.1.1(stylelint@18.0.0))(stylelint@18.0.0)(tailwindcss@4.3.5)(vue@3.5.47(typescript@6.0.3))
